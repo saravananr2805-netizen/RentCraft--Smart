@@ -1,17 +1,135 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en">
 <head>
-<meta charset="UTF-8"/>
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"/>
-<title>RentCraft AI — Firebase</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,signInWithPopup,GoogleAuthProvider,signOut,onAuthStateChanged,updateProfile } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-import { getFirestore,doc,setDoc,getDoc,getDocs,addDoc,updateDoc,deleteDoc,collection,query,orderBy,onSnapshot,serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import { getStorage,ref,uploadBytes,getDownloadURL } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
+<meta charset="UTF-8">
+<title>RentCraft AI</title>
 
-/* 🔴 REPLACE WITH YOUR FIREBASE CONFIG */
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-storage.js"></script>
+
+<style>
+body{
+    margin:0;
+    font-family:Segoe UI;
+    background:linear-gradient(135deg,#0f2027,#2c5364,#ff0080);
+    color:white;
+}
+
+/* Glass UI */
+.glass{
+    background:rgba(255,255,255,0.1);
+    backdrop-filter:blur(12px);
+    border-radius:15px;
+    padding:20px;
+    box-shadow:0 0 20px rgba(255,0,150,0.3);
+}
+
+/* Layout */
+.container{
+    display:flex;
+}
+
+/* Sidebar */
+.sidebar{
+    width:220px;
+    height:100vh;
+    padding:20px;
+}
+
+/* Main */
+.main{
+    flex:1;
+    padding:20px;
+}
+
+/* Neon Button */
+.btn{
+    padding:10px;
+    border:none;
+    border-radius:8px;
+    background:#ff0080;
+    color:white;
+    cursor:pointer;
+    box-shadow:0 0 10px #ff0080;
+}
+
+input{
+    width:100%;
+    padding:10px;
+    margin:5px 0;
+    border-radius:8px;
+    border:none;
+}
+
+.card{
+    margin-bottom:15px;
+}
+
+</style>
+</head>
+
+<body>
+
+<!-- LOGIN -->
+<div id="loginBox" class="glass" style="width:300px;margin:100px auto;text-align:center;">
+    <h2>Login</h2>
+    <input id="email" placeholder="Email">
+    <input id="password" type="password" placeholder="Password">
+    <button class="btn" onclick="login()">Login</button>
+    <button class="btn" onclick="signup()">Signup</button>
+    <button class="btn" onclick="googleLogin()">Google</button>
+</div>
+
+<!-- APP -->
+<div id="app" style="display:none;">
+    <div class="container">
+
+        <!-- Sidebar -->
+        <div class="sidebar glass">
+            <h3>RentCraft</h3>
+            <button class="btn" onclick="show('dashboard')">Dashboard</button>
+            <button class="btn" onclick="show('add')">Add Tenant</button>
+            <button class="btn" onclick="show('list')">Tenant List</button>
+        </div>
+
+        <!-- Main -->
+        <div class="main">
+
+            <!-- Dashboard -->
+            <div id="dashboard">
+                <div class="glass card">
+                    <h2>Total Rent: ₹<span id="totalRent">0</span></h2>
+                </div>
+                <div class="glass card">
+                    <h2>Pending: ₹<span id="pendingRent">0</span></h2>
+                </div>
+            </div>
+
+            <!-- Add Tenant -->
+            <div id="add" style="display:none;">
+                <div class="glass">
+                    <h2>Add Tenant</h2>
+                    <input id="tName" placeholder="Name">
+                    <input id="tRent" placeholder="Rent">
+                    <input id="tRoom" placeholder="Room">
+                    <button class="btn" onclick="addTenant()">Save</button>
+                </div>
+            </div>
+
+            <!-- Tenant List -->
+            <div id="list" style="display:none;"></div>
+
+        </div>
+
+    </div>
+</div>
+
+<script>
+
+// 🔥 Firebase Config (CHANGE THIS)
 const firebaseConfig = {
   apiKey: "AIzaSyB2O7fcKlj69bENtk7p1-BqJMsTr0mXP-s",
   authDomain: "rentcraft-smart.firebaseapp.com",
@@ -22,1785 +140,91 @@ const firebaseConfig = {
   measurementId: "G-K1R40ZHGMS"
 };
 
-const app=initializeApp(firebaseConfig);
-const auth=getAuth(app);
-const db=getFirestore(app);
-const storage=getStorage(app);
-const googleProvider=new GoogleAuthProvider();
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
 
-window.fb={auth,db,storage,googleProvider,
-  createUserWithEmailAndPassword,signInWithEmailAndPassword,signInWithPopup,
-  signOut,onAuthStateChanged,updateProfile,
-  doc,setDoc,getDoc,getDocs,addDoc,updateDoc,deleteDoc,
-  collection,query,orderBy,onSnapshot,serverTimestamp,
-  ref,uploadBytes,getDownloadURL};
-window.dispatchEvent(new Event('firebase-ready'));
-</script>
-<style>
-/* ══ CSS VARIABLES ══ */
-:root{
-  --bg:#080b14;--surf:#0f1422;--card:#131929;--card2:#161d2e;
-  --border:#1e2640;--border2:#28335a;
-  --accent:#6c63ff;--acc-bg:rgba(108,99,255,.12);--acc-t:#b3adff;
-  --green:#00e676;--grn-bg:rgba(0,230,118,.1);--grn-t:#4dffaa;
-  --red:#ff1744;--red-bg:rgba(255,23,68,.1);--red-t:#ff6b81;
-  --orange:#ff9100;--org-bg:rgba(255,145,0,.1);--org-t:#ffb347;
-  --teal:#00e5ff;--tel-bg:rgba(0,229,255,.1);--tel-t:#66f2ff;
-  --gold:#ffd600;--gld-bg:rgba(255,214,0,.1);--gld-t:#ffe566;
-  --pink:#e040fb;--pnk-bg:rgba(224,64,251,.1);--pnk-t:#f09fff;
-  --wa:#25D366;--wa-bg:rgba(37,211,102,.1);
-  --text:#eef0f8;--text2:#8892b0;--text3:#3d4a6b;
-  --r:14px;--rsm:9px;--rxs:6px;
-  --sh:0 8px 32px rgba(0,0,0,.5);--sh2:0 2px 12px rgba(0,0,0,.3);
-  --sb:220px;--tb:58px;
+// LOGIN
+function login(){
+    auth.signInWithEmailAndPassword(email.value,password.value);
 }
-[data-theme="light"]{
-  --bg:#f0f3fc;--surf:#fff;--card:#f8f9ff;--card2:#fff;
-  --border:#dde2f0;--border2:#bcc5e0;
-  --accent:#5147e8;--acc-bg:rgba(81,71,232,.08);--acc-t:#5147e8;
-  --green:#00a152;--grn-bg:rgba(0,161,82,.08);--grn-t:#007a3d;
-  --red:#c62828;--red-bg:rgba(198,40,40,.08);--red-t:#c62828;
-  --orange:#e65100;--org-bg:rgba(230,81,0,.08);--org-t:#bf360c;
-  --teal:#006064;--tel-bg:rgba(0,96,100,.08);--tel-t:#006064;
-  --gold:#f57f17;--gld-bg:rgba(245,127,23,.08);--gld-t:#e65100;
-  --pink:#8e24aa;--pnk-bg:rgba(142,36,170,.08);--pnk-t:#6a1b9a;
-  --wa:#128C4A;--wa-bg:rgba(18,140,74,.08);
-  --text:#1a1d2e;--text2:#5a6070;--text3:#9098b0;
-  --sh:0 4px 20px rgba(0,0,0,.1);--sh2:0 1px 8px rgba(0,0,0,.06);
+function signup(){
+    auth.createUserWithEmailAndPassword(email.value,password.value);
 }
-*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--text);font-size:14px;line-height:1.5;overflow:hidden}
-::-webkit-scrollbar{width:4px;height:4px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--border2);border-radius:4px}
-
-/* ══ BOOT ══ */
-#boot{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:99999;flex-direction:column;gap:14px}
-.spin{width:38px;height:38px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
-
-/* ══ AUTH ══ */
-#auth{position:fixed;inset:0;background:var(--bg);display:none;align-items:center;justify-content:center;z-index:9999;padding:20px;
-  background-image:radial-gradient(ellipse at 20% 50%,rgba(108,99,255,.08) 0%,transparent 60%),radial-gradient(ellipse at 80% 20%,rgba(0,229,255,.05) 0%,transparent 50%)}
-.auth-card{background:var(--surf);border:1px solid var(--border);border-radius:20px;padding:36px;width:100%;max-width:400px;box-shadow:var(--sh)}
-.auth-logo{width:54px;height:54px;background:linear-gradient(135deg,var(--accent),var(--teal));border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:26px;margin:0 auto 14px;box-shadow:0 4px 20px rgba(108,99,255,.4)}
-.auth-h{font-size:22px;font-weight:800;text-align:center;background:linear-gradient(135deg,var(--acc-t),var(--tel-t));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
-.auth-sub{font-size:12px;color:var(--text2);text-align:center;margin:4px 0 22px}
-.auth-tabs{display:flex;background:var(--card);border-radius:10px;padding:3px;margin-bottom:18px;gap:3px}
-.auth-tab{flex:1;padding:7px;border:none;background:transparent;color:var(--text2);border-radius:8px;cursor:pointer;font-size:12px;font-weight:600;transition:all .2s}
-.auth-tab.on{background:var(--surf);color:var(--text);box-shadow:var(--sh2)}
-.fi{margin-bottom:11px}.fl{display:block;font-size:11px;color:var(--text2);margin-bottom:4px;font-weight:500;letter-spacing:.3px}
-.finput,.fsel{width:100%;background:var(--card);border:1.5px solid var(--border);border-radius:var(--rxs);padding:9px 11px;color:var(--text);font-size:13px;outline:none;transition:border-color .2s;font-family:inherit}
-.finput:focus,.fsel:focus{border-color:var(--accent)}.finput::placeholder{color:var(--text3)}
-.btn-auth{width:100%;padding:10px;background:linear-gradient(135deg,var(--accent),var(--teal));color:#fff;border:none;border-radius:var(--rxs);font-size:13px;font-weight:700;cursor:pointer;margin-bottom:10px;letter-spacing:.3px;display:flex;align-items:center;justify-content:center;gap:6px}
-.btn-auth:disabled{opacity:.6;cursor:not-allowed}
-.adiv{display:flex;align-items:center;gap:8px;margin:10px 0;color:var(--text3);font-size:11px}
-.adiv::before,.adiv::after{content:'';flex:1;height:1px;background:var(--border)}
-.btn-gg{width:100%;padding:9px;background:var(--card);border:1.5px solid var(--border);border-radius:var(--rxs);color:var(--text);font-size:12px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:all .2s}
-.btn-gg:hover{border-color:var(--accent)}
-.aerr{background:var(--red-bg);color:var(--red-t);border:1px solid rgba(255,23,68,.2);border-radius:var(--rxs);padding:7px 10px;font-size:11px;margin-bottom:10px;display:none}
-.aok{background:var(--grn-bg);color:var(--grn-t);border:1px solid rgba(0,230,118,.2);border-radius:var(--rxs);padding:7px 10px;font-size:11px;margin-bottom:10px;display:none}
-.atog{font-size:11px;color:var(--text2);text-align:center;margin-top:10px}
-.atog a{color:var(--accent);cursor:pointer;font-weight:600}
-.frow{display:grid;grid-template-columns:1fr 1fr;gap:9px}
-
-/* ══ APP ══ */
-#app{display:none;height:100vh;flex-direction:column}
-#app.on{display:flex}
-
-/* TOPBAR */
-.topbar{height:var(--tb);background:var(--surf);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 16px;gap:10px;position:relative;z-index:200;flex-shrink:0}
-.topbar::after{content:'';position:absolute;bottom:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--accent),var(--teal),transparent)}
-.menubtn{background:none;border:none;color:var(--text2);cursor:pointer;padding:6px;border-radius:7px;font-size:17px;display:flex;align-items:center}
-.menubtn:hover{background:var(--card)}
-.tlogo{display:flex;align-items:center;gap:9px;flex:1}
-.tlogo-icon{width:32px;height:32px;background:linear-gradient(135deg,var(--accent),var(--teal));border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:15px;box-shadow:0 2px 12px rgba(108,99,255,.4)}
-.tlogo-txt{font-size:16px;font-weight:800;background:linear-gradient(135deg,var(--acc-t),var(--tel-t));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
-.tr{display:flex;align-items:center;gap:8px}
-.thbtn{background:none;border:1.5px solid var(--border);color:var(--text2);padding:5px 10px;border-radius:var(--rxs);cursor:pointer;font-size:12px;font-weight:600;display:flex;align-items:center;gap:5px;transition:all .2s}
-.thbtn:hover{border-color:var(--accent);color:var(--acc-t)}
-.uav{width:32px;height:32px;background:linear-gradient(135deg,var(--accent),var(--pink));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#fff;cursor:pointer;flex-shrink:0;box-shadow:0 2px 10px rgba(108,99,255,.4);overflow:hidden}
-.uav img{width:100%;height:100%;object-fit:cover}
-.syncbadge{font-size:10px;color:var(--grn-t);display:flex;align-items:center;gap:4px;font-weight:600}
-.syncdot{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 6px var(--green)}
-
-/* LAYOUT */
-.abody{display:flex;flex:1;min-height:0;overflow:hidden}
-.sidebar{width:var(--sb);background:var(--surf);border-right:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0;overflow-y:auto;transition:transform .25s}
-.sbov{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:150}
-.sbov.on{display:block}
-.nsec{padding:14px 10px 4px;font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:1px;font-weight:700}
-.ni{display:flex;align-items:center;gap:9px;padding:9px 12px;margin:1px 6px;border-radius:var(--rsm);cursor:pointer;color:var(--text2);font-size:12px;font-weight:600;transition:all .15s;border:none;background:none;width:calc(100% - 12px);text-align:left}
-.ni:hover{background:var(--card);color:var(--text)}
-.ni.on{background:var(--acc-bg);color:var(--acc-t);box-shadow:inset 2px 0 0 var(--accent)}
-.ni .nic{font-size:15px;flex-shrink:0;width:20px;text-align:center}
-.nbadge{margin-left:auto;background:linear-gradient(135deg,var(--accent),var(--teal));color:#fff;border-radius:10px;padding:1px 7px;font-size:9px;font-weight:700}
-.sbfoot{margin-top:auto;padding:10px 8px;border-top:1px solid var(--border)}
-.uinfo{display:flex;align-items:center;gap:8px;padding:8px;border-radius:var(--rsm);cursor:pointer;transition:background .15s}
-.uinfo:hover{background:var(--card)}
-.udet{flex:1;min-width:0}
-.uname{font-size:12px;font-weight:700;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.uemail{font-size:10px;color:var(--text3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sobtn{background:none;border:none;color:var(--text3);cursor:pointer;font-size:15px;padding:3px;flex-shrink:0}
-.sobtn:hover{color:var(--red-t)}
-.main{flex:1;overflow-y:auto;padding:18px}
-.page{display:none}.page.on{display:block}
-
-/* MONTH BAR */
-.gmo-bar{display:flex;align-items:center;gap:8px;margin-bottom:16px;flex-wrap:wrap}
-.msel{background:var(--card);border:1.5px solid var(--border);border-radius:var(--rxs);padding:6px 10px;color:var(--text);font-size:12px;cursor:pointer;outline:none;font-family:inherit;font-weight:600}
-.msel:focus{border-color:var(--accent)}
-
-/* ══ PREMIUM STAT CARDS ══ */
-.stats-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-bottom:22px}
-.sc{border-radius:var(--r);padding:16px;position:relative;overflow:hidden;cursor:default;transition:transform .2s,box-shadow .2s}
-.sc:hover{transform:translateY(-2px);box-shadow:var(--sh)}
-.sc-bg{position:absolute;inset:0;opacity:.12;background:var(--gc)}
-.sc-glow{position:absolute;top:-20px;right:-20px;width:80px;height:80px;border-radius:50%;background:var(--gc);opacity:.15;filter:blur(20px)}
-.sc-icon{font-size:22px;margin-bottom:8px;position:relative;z-index:1}
-.sc-lbl{font-size:10px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;margin-bottom:4px;position:relative;z-index:1;opacity:.7}
-.sc-val{font-size:20px;font-weight:800;position:relative;z-index:1;line-height:1.2}
-.sc-sub{font-size:10px;position:relative;z-index:1;opacity:.6;margin-top:3px}
-.sc-bar{position:absolute;bottom:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--gc),transparent)}
-.sc-purple{--gc:var(--accent);background:linear-gradient(135deg,rgba(108,99,255,.2),rgba(108,99,255,.05));border:1px solid rgba(108,99,255,.25);color:var(--acc-t)}
-.sc-green{--gc:var(--green);background:linear-gradient(135deg,rgba(0,230,118,.18),rgba(0,230,118,.04));border:1px solid rgba(0,230,118,.2);color:var(--grn-t)}
-.sc-gold{--gc:var(--gold);background:linear-gradient(135deg,rgba(255,214,0,.18),rgba(255,214,0,.04));border:1px solid rgba(255,214,0,.2);color:var(--gld-t)}
-.sc-teal{--gc:var(--teal);background:linear-gradient(135deg,rgba(0,229,255,.18),rgba(0,229,255,.04));border:1px solid rgba(0,229,255,.2);color:var(--tel-t)}
-.sc-red{--gc:var(--red);background:linear-gradient(135deg,rgba(255,23,68,.18),rgba(255,23,68,.04));border:1px solid rgba(255,23,68,.2);color:var(--red-t)}
-.sc-orange{--gc:var(--orange);background:linear-gradient(135deg,rgba(255,145,0,.18),rgba(255,145,0,.04));border:1px solid rgba(255,145,0,.2);color:var(--org-t)}
-.sc-pink{--gc:var(--pink);background:linear-gradient(135deg,rgba(224,64,251,.18),rgba(224,64,251,.04));border:1px solid rgba(224,64,251,.2);color:var(--pnk-t)}
-
-/* SECTION HEADER */
-.sechd{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;gap:8px;flex-wrap:wrap}
-.sectl{font-size:14px;font-weight:700;display:flex;align-items:center;gap:8px}
-.dot{width:8px;height:8px;border-radius:50%}
-.secacts{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-
-/* BTNS */
-.btn{display:inline-flex;align-items:center;gap:5px;padding:7px 13px;border:none;border-radius:var(--rsm);font-size:12px;font-weight:600;cursor:pointer;transition:all .15s;white-space:nowrap;font-family:inherit;letter-spacing:.2px}
-.btn:active{transform:scale(.97)}.btn:disabled{opacity:.5;cursor:not-allowed}
-.btn-p{background:linear-gradient(135deg,var(--accent),var(--teal));color:#fff;box-shadow:0 2px 12px rgba(108,99,255,.3)}
-.btn-p:hover{box-shadow:0 4px 18px rgba(108,99,255,.5)}
-.btn-xs{padding:4px 9px;font-size:11px;border-radius:var(--rxs)}
-.btn-sm{padding:6px 11px;font-size:11px}
-.btn-gh{background:transparent;color:var(--text2);border:1.5px solid var(--border)}
-.btn-gh:hover{color:var(--text);border-color:var(--border2)}
-.btn-grn{background:var(--grn-bg);color:var(--grn-t);border:1px solid rgba(0,230,118,.2)}
-.btn-grn:hover{background:rgba(0,230,118,.18)}
-.btn-red{background:var(--red-bg);color:var(--red-t);border:1px solid rgba(255,23,68,.2)}
-.btn-red:hover{background:rgba(255,23,68,.18)}
-.btn-org{background:var(--org-bg);color:var(--org-t);border:1px solid rgba(255,145,0,.2)}
-.btn-tel{background:var(--tel-bg);color:var(--tel-t);border:1px solid rgba(0,229,255,.2)}
-.btn-gld{background:var(--gld-bg);color:var(--gld-t);border:1px solid rgba(255,214,0,.2)}
-.btn-wa{background:var(--wa-bg);color:var(--wa);border:1px solid rgba(37,211,102,.2);font-weight:700}
-.btn-pdf{background:rgba(192,132,252,.1);color:#c084fc;border:1px solid rgba(192,132,252,.2)}
-.btn-xl{background:rgba(0,196,84,.1);color:#00c454;border:1px solid rgba(0,196,84,.2)}
-
-/* TENANT CARDS */
-.tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
-.tcard{background:var(--card);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;transition:border-color .2s,box-shadow .2s}
-.tcard:hover{border-color:var(--border2);box-shadow:var(--sh)}
-.thead{background:linear-gradient(135deg,var(--card2),var(--card));border-bottom:1px solid var(--border);padding:13px 14px;display:flex;align-items:center;gap:11px;position:relative}
-.tav{width:42px;height:42px;background:linear-gradient(135deg,var(--accent),var(--teal));border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;color:#fff;flex-shrink:0;box-shadow:0 2px 10px rgba(108,99,255,.3);overflow:hidden}
-.tav img{width:100%;height:100%;object-fit:cover}
-.tmeta h3{font-size:13px;font-weight:700}
-.tmeta p{font-size:11px;color:var(--text2);margin-top:1px}
-.badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:700;line-height:1.5;letter-spacing:.3px}
-.b-act{background:var(--grn-bg);color:var(--grn-t)}.b-ina{background:var(--red-bg);color:var(--red-t)}
-.b-paid{background:var(--grn-bg);color:var(--grn-t)}.b-part{background:var(--org-bg);color:var(--org-t)}.b-unp{background:var(--red-bg);color:var(--red-t)}
-.bpos{position:absolute;top:11px;right:11px}
-.tbody{padding:13px 14px}
-.brow{display:flex;justify-content:space-between;align-items:center;padding:3px 0;font-size:12px}
-.blbl{color:var(--text2)}.bval{font-weight:600}.bval.em{color:var(--gld-t)}
-.ebbox{background:var(--gld-bg);border:1px solid rgba(255,214,0,.15);border-radius:var(--rxs);padding:9px 11px;margin:7px 0}
-.ebu{font-size:18px;font-weight:800;color:var(--gld-t);text-align:center;line-height:1.3}
-.ebu span{font-size:10px;font-weight:500;color:var(--text2)}
-.tbar{background:var(--acc-bg);border:1px solid rgba(108,99,255,.2);border-radius:var(--rxs);padding:10px 12px;margin-top:9px;display:flex;align-items:center;justify-content:space-between}
-.tv{font-size:18px;font-weight:800;color:var(--acc-t)}
-.pbar{margin-top:8px}
-.pt{background:var(--border);border-radius:4px;height:4px;overflow:hidden;margin:4px 0}
-.pf{height:100%;border-radius:4px;background:linear-gradient(90deg,var(--accent),var(--teal))}
-.pl{display:flex;justify-content:space-between;font-size:10px;color:var(--text3)}
-.advrow{display:flex;justify-content:space-between;align-items:center;background:var(--tel-bg);border:1px solid rgba(0,229,255,.12);border-radius:var(--rxs);padding:7px 11px;margin-top:7px;font-size:11px}
-.togrow{display:flex;align-items:center;justify-content:space-between;padding:7px 0;border-top:1px solid var(--border);margin-top:7px}
-.toglbl{font-size:11px;color:var(--text2)}
-.tog{width:32px;height:18px;background:var(--border);border-radius:20px;cursor:pointer;position:relative;transition:background .2s;flex-shrink:0}
-.tog.on{background:var(--teal)}
-.tog::after{content:'';position:absolute;top:2px;left:2px;width:14px;height:14px;background:#fff;border-radius:50%;transition:left .2s}
-.tog.on::after{left:16px}
-.tacts{padding:9px 12px;border-top:1px solid var(--border);display:flex;gap:4px;flex-wrap:wrap}
-.share-strip{background:linear-gradient(135deg,rgba(37,211,102,.06),rgba(108,99,255,.06));border-top:1px solid var(--border);padding:8px 12px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.ssl{font-size:10px;color:var(--text3);flex:1;font-weight:600;letter-spacing:.3px}
-
-/* ══ PREMIUM REPORTS PAGE ══ */
-.rep-hero{background:linear-gradient(135deg,rgba(108,99,255,.15),rgba(0,229,255,.08));border:1px solid rgba(108,99,255,.2);border-radius:var(--r);padding:22px;margin-bottom:18px;position:relative;overflow:hidden}
-.rep-hero::before{content:'';position:absolute;top:-40px;right:-40px;width:150px;height:150px;background:radial-gradient(circle,rgba(108,99,255,.2),transparent 70%);border-radius:50%}
-.rep-hero-title{font-size:18px;font-weight:800;color:var(--text);margin-bottom:4px}
-.rep-hero-sub{font-size:12px;color:var(--text2)}
-.rep-hero-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px}
-.rep-hero-stat{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:var(--rsm);padding:12px}
-.rep-hero-stat-lbl{font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px;font-weight:600}
-.rep-hero-stat-val{font-size:20px;font-weight:800}
-.rep-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-bottom:18px}
-.rep-card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:16px;position:relative;overflow:hidden;transition:transform .2s}
-.rep-card:hover{transform:translateY(-2px)}
-.rep-card-icon{font-size:24px;margin-bottom:8px}
-.rep-card h4{font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;font-weight:700}
-.rep-val{font-size:20px;font-weight:800}
-.rep-sub{font-size:10px;color:var(--text3);margin-top:3px}
-.rep-card-bar{position:absolute;bottom:0;left:0;right:0;height:3px}
-
-/* CHART WRAP */
-.chart-wrap{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:20px;margin-bottom:18px}
-.chart-title{font-size:13px;font-weight:700;margin-bottom:16px;display:flex;align-items:center;gap:8px}
-.chart-svg{width:100%;overflow:visible}
-.chart-legend{display:flex;gap:16px;margin-top:12px;flex-wrap:wrap}
-.cl-item{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text2)}
-.cl-dot{width:8px;height:8px;border-radius:50%}
-
-/* TENANT REPORT TABLE */
-.trep-row{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--surf);border:1px solid var(--border);border-radius:var(--rsm);margin-bottom:6px;transition:border-color .15s}
-.trep-row:hover{border-color:var(--border2)}
-.trep-av{width:34px;height:34px;background:linear-gradient(135deg,var(--accent),var(--teal));border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#fff;flex-shrink:0}
-.trep-info{flex:1;min-width:0}
-.trep-name{font-size:12px;font-weight:700}
-.trep-room{font-size:10px;color:var(--text2)}
-.trep-nums{display:flex;gap:12px;font-size:11px;flex-wrap:wrap}
-.trep-bar-wrap{flex:1;min-width:80px}
-.trep-bar{height:5px;background:var(--border);border-radius:4px;overflow:hidden;margin-top:4px}
-.trep-fill{height:100%;border-radius:4px;transition:width .5s ease}
-
-/* EXPENSE */
-.exp-sg{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-bottom:14px}
-.erow{display:flex;align-items:center;gap:9px;padding:9px 12px;background:var(--surf);border:1px solid var(--border);border-radius:var(--rxs);margin-bottom:5px;transition:border-color .15s}
-.erow:hover{border-color:var(--border2)}
-.einfo{flex:1;min-width:0}
-.etitle{font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.emeta{font-size:10px;color:var(--text2);margin-top:1px}
-.emeta a{color:var(--accent)}
-.eamt{font-size:13px;font-weight:800;color:var(--red-t);white-space:nowrap}
-.eacts{display:flex;gap:3px;flex-shrink:0}
-.catbadge{display:inline-block;padding:1px 6px;border-radius:9px;font-size:9px;font-weight:700;margin-right:3px}
-
-/* EB READING UI */
-.eb-reading-card{background:linear-gradient(135deg,rgba(255,214,0,.1),rgba(255,145,0,.05));border:1.5px solid rgba(255,214,0,.2);border-radius:var(--rsm);padding:12px;margin-top:8px}
-.eb-reading-title{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--gld-t);margin-bottom:8px}
-.eb-reading-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.eb-reading-field{flex:1;min-width:80px}
-.eb-reading-field label{display:block;font-size:10px;color:var(--text2);margin-bottom:3px;font-weight:600}
-.eb-reading-field input{width:100%;background:var(--card);border:1.5px solid var(--border);border-radius:var(--rxs);padding:7px 9px;color:var(--text);font-size:13px;font-weight:700;outline:none;font-family:inherit;text-align:center}
-.eb-reading-field input:focus{border-color:var(--gold)}
-.eb-arrow{color:var(--gld-t);font-size:18px;flex-shrink:0}
-.eb-calc-result{display:flex;justify-content:space-between;align-items:center;background:rgba(255,214,0,.08);border-radius:var(--rxs);padding:8px 10px;margin-top:6px;font-size:12px}
-.eb-units-big{font-size:20px;font-weight:800;color:var(--gld-t)}
-.autosave-hint{font-size:10px;color:var(--grn-t);margin-top:4px;display:flex;align-items:center;gap:4px}
-
-/* MODALS */
-.mov{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:500;display:flex;align-items:flex-end;justify-content:center;backdrop-filter:blur(4px)}
-.mov.hidden{display:none}
-.modal{background:var(--card);border:1.5px solid var(--border);border-radius:16px 16px 0 0;width:100%;max-width:520px;max-height:92vh;overflow-y:auto;animation:su .22s ease}
-@keyframes su{from{transform:translateY(30px);opacity:0}to{transform:translateY(0);opacity:1}}
-@media(min-width:600px){.mov{align-items:center;padding:20px}.modal{border-radius:var(--r);border-bottom:1.5px solid var(--border)}}
-.mhd{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--card);z-index:1}
-.mtitle{font-size:13px;font-weight:700}
-.mclose{background:none;border:none;color:var(--text2);font-size:18px;cursor:pointer;padding:3px 6px;border-radius:4px}
-.mclose:hover{color:var(--text);background:var(--border)}
-.mbody{padding:18px}
-.mft{padding:12px 18px;border-top:1px solid var(--border);display:flex;gap:7px;justify-content:flex-end}
-.fsec{font-size:10px;text-transform:uppercase;letter-spacing:.6px;color:var(--acc-t);margin-bottom:7px;padding-bottom:5px;border-top:1px solid var(--border);padding-top:12px;font-weight:700}
-.fsec:first-child{border-top:none;padding-top:0}
-.calc-box{background:var(--surf);border:1.5px solid var(--gld-t);border-radius:var(--rxs);padding:10px 12px;margin-top:6px;font-size:12px;border-style:dashed}
-.cr{display:flex;justify-content:space-between;padding:2px 0;color:var(--text2)}
-.ctot{display:flex;justify-content:space-between;padding-top:5px;margin-top:3px;border-top:1px solid var(--border);font-weight:700;color:var(--gld-t)}
-.pm-sm{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
-.pms{background:var(--surf);border:1px solid var(--border);border-radius:var(--rxs);padding:9px 11px}
-.pms-l{font-size:10px;color:var(--text2);margin-bottom:2px}
-.pms-v{font-size:16px;font-weight:800}
-.htable{width:100%;border-collapse:collapse;font-size:11px}
-.htable th{padding:6px 8px;text-align:left;color:var(--text3);font-size:9px;text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid var(--border)}
-.htable td{padding:8px 8px;border-bottom:1px solid rgba(30,38,64,.5)}
-.htable tr:hover td{background:var(--surf)}
-.htable .am{font-weight:700;color:var(--grn-t)}
-.advsm{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px}
-.vopt{background:var(--surf);border:1.5px solid var(--border);border-radius:var(--rsm);padding:10px 12px;margin-bottom:6px;cursor:pointer;display:flex;align-items:center;gap:9px;transition:all .2s}
-.vopt:hover{border-color:var(--border2)}
-.vopt.sel{border-color:var(--accent);background:var(--acc-bg)}
-.vopt h4{font-size:12px;font-weight:600;margin-bottom:1px}
-.vopt p{font-size:11px;color:var(--text2)}
-.sopt{background:var(--surf);border:1.5px solid var(--border);border-radius:var(--rsm);padding:13px;display:flex;align-items:center;gap:11px;margin-bottom:7px;cursor:pointer;transition:all .2s}
-.sopt:hover{transform:translateX(3px)}
-.soico{font-size:24px;width:38px;text-align:center;flex-shrink:0}
-.soinfo h4{font-size:12px;font-weight:700;margin-bottom:1px}
-.soinfo p{font-size:11px;color:var(--text2)}
-.sopt.wa:hover{border-color:var(--wa);background:var(--wa-bg)}
-.sopt.pdf:hover{border-color:#c084fc;background:rgba(192,132,252,.08)}
-.sopt.xl:hover{border-color:#00c454;background:rgba(0,196,84,.08)}
-.sopt.cp:hover{border-color:var(--accent);background:var(--acc-bg)}
-.bprev{background:var(--surf);border:1px solid var(--border);border-radius:var(--rxs);padding:11px;font-size:11px;color:var(--text2);font-family:monospace;white-space:pre-wrap;max-height:180px;overflow-y:auto;margin:10px 0}
-
-/* SETTINGS */
-.bk-section{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:18px;margin-bottom:14px}
-.bk-title{font-size:13px;font-weight:700;margin-bottom:4px}
-.bk-sub{font-size:11px;color:var(--text2);margin-bottom:14px}
-.bk-row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border)}
-.bk-row:last-child{border-bottom:none}
-.bk-info h4{font-size:12px;font-weight:600}
-.bk-info p{font-size:11px;color:var(--text2);margin-top:2px}
-.bk-acts{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-
-/* TOAST */
-.twrap{position:fixed;bottom:18px;right:14px;z-index:9999;display:flex;flex-direction:column;gap:6px;pointer-events:none}
-.toast{background:var(--card2);border:1.5px solid var(--border);border-left:3px solid var(--accent);border-radius:var(--rxs);padding:8px 13px;font-size:12px;font-weight:500;min-width:200px;pointer-events:auto;animation:ti .25s ease;box-shadow:var(--sh)}
-.toast.ok{border-left-color:var(--green)}.toast.err{border-left-color:var(--red)}
-.toast.wa{border-left-color:var(--wa)}.toast.xl{border-left-color:#00c454}
-@keyframes ti{from{transform:translateX(28px);opacity:0}to{transform:translateX(0);opacity:1}}
-.empty{text-align:center;padding:40px 16px;color:var(--text2)}
-.empty-ico{font-size:36px;margin-bottom:8px}
-.empty h3{font-size:13px;font-weight:600;margin-bottom:4px}
-.empty p{font-size:11px}
-
-/* RESPONSIVE */
-@media(max-width:768px){
-  :root{--sb:240px}
-  .sidebar{position:fixed;top:var(--tb);left:0;bottom:0;z-index:180;transform:translateX(-100%)}
-  .sidebar:not(.hidden){transform:translateX(0)}
-  .main{padding:12px}
-  .stats-grid{grid-template-columns:repeat(2,1fr)}
-  .tgrid{grid-template-columns:1fr}
-  .frow{grid-template-columns:1fr}
-  .rep-hero-grid{grid-template-columns:1fr 1fr}
-  .trep-nums{display:none}
+function googleLogin(){
+    const provider = new firebase.auth.GoogleAuthProvider();
+    auth.signInWithPopup(provider);
 }
-@media(min-width:769px){
-  .menubtn{display:none}
-  .sidebar{transform:none!important}
-  .sbov{display:none!important}
-}
-</style>
-</head>
-<body>
 
-<!-- BOOT -->
-<div id="boot"><div class="spin"></div><p style="color:var(--text2);font-size:13px">Connecting to Firebase…</p></div>
-
-<!-- AUTH -->
-<div id="auth">
-  <div class="auth-card">
-    <div class="auth-logo">🏠</div>
-    <div class="auth-h">RentCraft AI</div>
-    <div class="auth-sub">Premium Property Management · Firebase</div>
-    <div class="auth-tabs">
-      <button class="auth-tab on" onclick="stab('in')">Sign in</button>
-      <button class="auth-tab" onclick="stab('up')">Sign up</button>
-    </div>
-    <div id="aerr" class="aerr"></div>
-    <div id="aok" class="aok"></div>
-    <div id="inF">
-      <div class="fi"><label class="fl">Email</label><input class="finput" id="siE" type="email" placeholder="you@example.com"/></div>
-      <div class="fi"><label class="fl">Password</label><input class="finput" id="siP" type="password" placeholder="••••••••"/></div>
-      <button class="btn-auth" id="btnIn" onclick="doIn()">Sign in →</button>
-    </div>
-    <div id="upF" style="display:none">
-      <div class="fi"><label class="fl">Full name</label><input class="finput" id="suN" placeholder="R. Saravanan"/></div>
-      <div class="fi"><label class="fl">Email</label><input class="finput" id="suE" type="email" placeholder="you@example.com"/></div>
-      <div class="fi"><label class="fl">Password</label><input class="finput" id="suP" type="password" placeholder="Min. 6 characters"/></div>
-      <button class="btn-auth" id="btnUp" onclick="doUp()">Create account →</button>
-    </div>
-    <div class="adiv">or</div>
-    <button class="btn-gg" id="btnGoogle" onclick="doGoogle()">
-      <svg width="16" height="16" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
-      Continue with Google
-    </button>
-    <div id="atogT" class="atog">No account? <a onclick="stab('up')">Sign up</a></div>
-  </div>
-</div>
-
-<!-- APP -->
-<div id="app">
-  <div class="topbar">
-    <button class="menubtn" onclick="toggleSB()">☰</button>
-    <div class="tlogo">
-      <div class="tlogo-icon">🏠</div>
-      <div class="tlogo-txt">RentCraft AI</div>
-    </div>
-    <div class="tr">
-      <span class="syncbadge"><span class="syncdot"></span>Live Sync</span>
-      <button class="thbtn" onclick="toggleTheme()" id="thBtn">🌙 Dark</button>
-      <div class="uav" id="topAv">RS</div>
-    </div>
-  </div>
-  <div class="abody">
-    <div class="sbov" id="sbOv" onclick="closeSB()"></div>
-    <div class="sidebar hidden" id="sidebar">
-      <div class="nsec">Main</div>
-      <button class="ni on" onclick="gp('dashboard')"><span class="nic">📊</span>Dashboard</button>
-      <button class="ni" onclick="gp('tenants')"><span class="nic">👥</span>Tenants <span class="nbadge" id="nbadge">0</span></button>
-      <button class="ni" onclick="gp('bills')"><span class="nic">⚡</span>Bills &amp; EB</button>
-      <button class="ni" onclick="gp('payments')"><span class="nic">💸</span>Payments</button>
-      <button class="ni" onclick="gp('expenses')"><span class="nic">🧾</span>Expenses</button>
-      <div class="nsec">Finance</div>
-      <button class="ni" onclick="gp('advance')"><span class="nic">💎</span>Advance</button>
-      <button class="ni" onclick="gp('history')"><span class="nic">📋</span>History</button>
-      <div class="nsec">Analytics</div>
-      <button class="ni" onclick="gp('reports')"><span class="nic">📈</span>Reports</button>
-      <div class="nsec">System</div>
-      <button class="ni" onclick="gp('settings')"><span class="nic">⚙️</span>Settings</button>
-      <div class="sbfoot">
-        <div class="uinfo">
-          <div class="uav" id="sbAv">RS</div>
-          <div class="udet">
-            <div class="uname" id="sbName">—</div>
-            <div class="uemail" id="sbEmail">—</div>
-          </div>
-          <button class="sobtn" onclick="doOut()" title="Sign out">⏻</button>
-        </div>
-      </div>
-    </div>
-
-    <div class="main" id="mainC">
-      <div class="gmo-bar">
-        <select class="msel" id="gmo" onchange="ra()"></select>
-        <span style="font-size:10px;color:var(--text3);font-weight:600">All pages use this month</span>
-      </div>
-
-      <!-- DASHBOARD -->
-      <div class="page on" id="page-dashboard">
-        <div class="sechd"><div class="sectl"><div class="dot" style="background:var(--accent)"></div>Dashboard Overview</div></div>
-        <div class="stats-grid" id="dashSC"></div>
-        <div class="sechd"><div class="sectl"><div class="dot" style="background:var(--red)"></div>Recent Expenses</div></div>
-        <div id="dashExp"></div>
-      </div>
-
-      <!-- TENANTS -->
-      <div class="page" id="page-tenants">
-        <div class="sechd">
-          <div class="sectl"><div class="dot" style="background:var(--accent)"></div>Tenants</div>
-          <div class="secacts"><button class="btn btn-p btn-sm" onclick="oAddT()">+ Add Tenant</button></div>
-        </div>
-        <div class="tgrid" id="tGrid"></div>
-      </div>
-
-      <!-- BILLS -->
-      <div class="page" id="page-bills"><div id="bPage"></div></div>
-
-      <!-- PAYMENTS -->
-      <div class="page" id="page-payments"><div id="payPage"></div></div>
-
-      <!-- EXPENSES -->
-      <div class="page" id="page-expenses">
-        <div class="sechd">
-          <div class="sectl"><div class="dot" style="background:var(--red)"></div>Expenses</div>
-          <div class="secacts">
-            <select class="msel" id="eCatF" onchange="rExpPage()">
-              <option value="">All categories</option>
-              <option value="maintenance">🔧 Maintenance</option>
-              <option value="utilities">💡 Utilities</option>
-              <option value="cleaning">🧹 Cleaning</option>
-              <option value="repair">🛠️ Repair</option>
-              <option value="tax">📋 Tax/Legal</option>
-              <option value="other">📦 Other</option>
-            </select>
-            <button class="btn btn-red btn-sm" onclick="oAddExp()">+ Add Expense</button>
-          </div>
-        </div>
-        <div class="exp-sg" id="expSC"></div>
-        <div id="expList"></div>
-      </div>
-
-      <!-- ADVANCE -->
-      <div class="page" id="page-advance"><div id="advPage"></div></div>
-
-      <!-- HISTORY -->
-      <div class="page" id="page-history"><div id="histPage"></div></div>
-
-      <!-- ══ PREMIUM REPORTS ══ -->
-      <div class="page" id="page-reports">
-        <div class="sechd">
-          <div class="sectl"><div class="dot" style="background:var(--teal)"></div>Reports & Analytics</div>
-          <div class="secacts">
-            <button class="btn btn-pdf btn-sm" onclick="dlMonthPDF()">📄 PDF Report</button>
-            <button class="btn btn-xl btn-sm" onclick="dlExcel()">📊 Excel</button>
-          </div>
-        </div>
-
-        <!-- Hero summary -->
-        <div class="rep-hero" id="repHero"></div>
-
-        <!-- Metric cards -->
-        <div class="rep-grid" id="repCards"></div>
-
-        <!-- Bar chart -->
-        <div class="chart-wrap">
-          <div class="chart-title">📊 Income vs Expense — <span id="chartMoLabel" style="color:var(--acc-t)"></span></div>
-          <svg id="mainChart" class="chart-svg" height="220"></svg>
-          <div class="chart-legend">
-            <div class="cl-item"><div class="cl-dot" style="background:var(--accent)"></div>Income Collected</div>
-            <div class="cl-item"><div class="cl-dot" style="background:var(--red)"></div>Expenses</div>
-            <div class="cl-item"><div class="cl-dot" style="background:var(--teal)"></div>Pending</div>
-            <div class="cl-item"><div class="cl-dot" style="background:var(--green)"></div>Net Income</div>
-          </div>
-        </div>
-
-        <!-- Per tenant breakdown -->
-        <div class="chart-wrap">
-          <div class="chart-title">🏠 Per-Tenant Breakdown</div>
-          <div id="tenantRepTable"></div>
-        </div>
-      </div>
-
-      <!-- SETTINGS -->
-      <div class="page" id="page-settings">
-        <div class="sechd"><div class="sectl"><div class="dot" style="background:var(--pink)"></div>Settings</div></div>
-        <div class="bk-section">
-          <div class="bk-title">⚙️ General Settings</div>
-          <div class="bk-sub">Profile and display preferences</div>
-          <div class="bk-row">
-            <div class="bk-info"><h4>Dark / Light Mode</h4><p>Toggle app appearance</p></div>
-            <div class="bk-acts"><button class="btn btn-gh btn-sm" onclick="toggleTheme()" id="settThemeBtn">🌙 Dark Mode</button></div>
-          </div>
-          <div class="bk-row">
-            <div class="bk-info"><h4>Owner Name</h4><p>Shown on invoices</p></div>
-            <div class="bk-acts"><input class="finput" id="settOwner" style="width:160px" placeholder="R. Saravanan"/><button class="btn btn-p btn-sm" onclick="saveOwner()">Save</button></div>
-          </div>
-          <div class="bk-row">
-            <div class="bk-info"><h4>EB Rate (Rs/unit)</h4><p>Default electricity rate</p></div>
-            <div class="bk-acts"><input class="finput" id="settRate" type="number" style="width:90px" placeholder="8"/><button class="btn btn-p btn-sm" onclick="saveRate()">Save</button></div>
-          </div>
-        </div>
-        <div class="bk-section">
-          <div class="bk-title">📊 Download Reports</div>
-          <div class="bk-sub">Export monthly summary reports</div>
-          <div class="bk-row">
-            <div class="bk-info"><h4>Monthly PDF Report</h4><p>Full invoice + summary</p></div>
-            <div class="bk-acts"><button class="btn btn-pdf btn-sm" onclick="dlMonthPDF()">📄 PDF</button></div>
-          </div>
-          <div class="bk-row">
-            <div class="bk-info"><h4>Excel Report</h4><p>CSV/Excel billing data</p></div>
-            <div class="bk-acts"><button class="btn btn-xl btn-sm" onclick="dlExcel()">📊 Excel</button></div>
-          </div>
-        </div>
-        <div class="bk-section">
-          <div class="bk-title">☁️ Firebase Status</div>
-          <div class="bk-sub">Live cloud sync active</div>
-          <div class="bk-row"><div class="bk-info"><h4>Project ID</h4><p id="fbProjectId">—</p></div></div>
-          <div class="bk-row"><div class="bk-info"><h4>User ID</h4><p id="fbUserId" style="word-break:break-all;font-size:10px">—</p></div></div>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
-
-<div class="twrap" id="tw"></div>
-
-<!-- ══ MODALS ══ -->
-<!-- TENANT -->
-<div class="mov hidden" id="tMod"><div class="modal">
-  <div class="mhd"><div class="mtitle" id="tModT">Add Tenant</div><button class="mclose" onclick="cM('tMod')">×</button></div>
-  <div class="mbody">
-    <input type="hidden" id="tId"/>
-    <div class="fi"><label class="fl">Name</label><input class="finput" id="tName" placeholder="Full name"/></div>
-    <div class="frow">
-      <div class="fi"><label class="fl">Room</label><input class="finput" id="tRoom" placeholder="Room 1A"/></div>
-      <div class="fi"><label class="fl">Phone</label><input class="finput" id="tPhone" placeholder="+91 98765 43210"/></div>
-    </div>
-    <div class="frow">
-      <div class="fi"><label class="fl">Join date</label><input class="finput" type="date" id="tJoin"/></div>
-      <div class="fi"><label class="fl">Status</label><select class="fsel" id="tStat"><option value="active">Active</option><option value="inactive">Inactive</option></select></div>
-    </div>
-    <div class="fi"><label class="fl">Tenant Photo (optional)</label><input class="finput" id="tPhoto" type="file" accept="image/*"/></div>
-  </div>
-  <div class="mft"><button class="btn btn-gh btn-sm" onclick="cM('tMod')">Cancel</button><button class="btn btn-p btn-sm" id="btnSaveT" onclick="saveT()">Save</button></div>
-</div></div>
-
-<!-- BILL — with EB Reading card -->
-<div class="mov hidden" id="bMod"><div class="modal">
-  <div class="mhd"><div class="mtitle" id="bModT">Bill</div><button class="mclose" onclick="cM('bMod')">×</button></div>
-  <div class="mbody">
-    <input type="hidden" id="bTid"/><input type="hidden" id="bMo"/>
-    <div class="fsec">Charges</div>
-    <div class="frow">
-      <div class="fi"><label class="fl">Rent (Rs)</label><input class="finput" id="bR" type="number" placeholder="0" oninput="cB()"/></div>
-      <div class="fi"><label class="fl">Water (Rs)</label><input class="finput" id="bW" type="number" placeholder="0" oninput="cB()"/></div>
-    </div>
-    <div class="fi"><label class="fl">Other charges (Rs)</label><input class="finput" id="bO" type="number" placeholder="0" oninput="cB()"/></div>
-
-    <!-- EB READING CARD -->
-    <div class="eb-reading-card">
-      <div class="eb-reading-title">⚡ Electricity Meter Reading</div>
-      <div class="eb-reading-row">
-        <div class="eb-reading-field">
-          <label>Old Reading</label>
-          <input id="bPr" type="number" placeholder="0" oninput="cB()" style="background:rgba(255,214,0,.05)"/>
-          <div style="font-size:10px;color:var(--text3);margin-top:2px">Auto from last month</div>
-        </div>
-        <div class="eb-arrow">→</div>
-        <div class="eb-reading-field">
-          <label>New Reading</label>
-          <input id="bCr" type="number" placeholder="0" oninput="cB()"/>
-          <div style="font-size:10px;color:var(--grn-t);margin-top:2px">Enter current reading</div>
-        </div>
-        <div class="eb-reading-field" style="max-width:80px">
-          <label>Rate (Rs/u)</label>
-          <input id="bRt" type="number" placeholder="8" oninput="cB()"/>
-        </div>
-      </div>
-      <div class="eb-calc-result" id="ebResult" style="display:none">
-        <div>
-          <div style="font-size:10px;color:var(--text2)">Units consumed</div>
-          <div class="eb-units-big" id="ebUnitsShow">0</div>
-        </div>
-        <div style="text-align:right">
-          <div style="font-size:10px;color:var(--text2)">EB Amount</div>
-          <div style="font-size:18px;font-weight:800;color:var(--gld-t)" id="ebAmtShow">Rs 0</div>
-        </div>
-      </div>
-      <div class="autosave-hint"><span>✓</span> New reading auto-saves as next month's old reading</div>
-    </div>
-
-    <div class="fi" style="margin-top:10px"><label class="fl">Month</label><input class="finput" id="bMoI" type="month"/></div>
-
-    <div class="calc-box" id="bCalc" style="display:none;margin-top:10px">
-      <div class="cr"><span>Rent</span><span id="cR">Rs 0</span></div>
-      <div class="cr"><span>Water</span><span id="cW">Rs 0</span></div>
-      <div class="cr"><span>Others</span><span id="cO">Rs 0</span></div>
-      <div class="cr"><span>EB (<span id="cU">0</span> units x Rs <span id="cRt2">8</span>)</span><span id="cEB">Rs 0</span></div>
-      <div class="ctot"><span>Total Due</span><span id="cTot">Rs 0</span></div>
-    </div>
-  </div>
-  <div class="mft"><button class="btn btn-gh btn-sm" onclick="cM('bMod')">Cancel</button><button class="btn btn-p btn-sm" id="btnSaveBill" onclick="svBill()">Save Bill</button></div>
-</div></div>
-
-<!-- PAYMENT -->
-<div class="mov hidden" id="payMod"><div class="modal" style="max-width:540px">
-  <div class="mhd"><div class="mtitle" id="payModT">Payments</div><button class="mclose" onclick="cM('payMod')">×</button></div>
-  <div class="mbody">
-    <input type="hidden" id="pTid"/><input type="hidden" id="pMo"/>
-    <div class="pm-sm">
-      <div class="pms"><div class="pms-l">Total Due</div><div class="pms-v" id="pmDue" style="color:var(--acc-t)">Rs 0</div></div>
-      <div class="pms"><div class="pms-l">Remaining</div><div class="pms-v" id="pmRem" style="color:var(--red-t)">Rs 0</div></div>
-    </div>
-    <div class="pt" style="height:5px;margin-bottom:12px"><div class="pf" id="pmBar" style="width:0%"></div></div>
-    <div class="fsec">Add Payment</div>
-    <div class="frow">
-      <div class="fi"><label class="fl">Amount (Rs)</label><input class="finput" id="pmA" type="number" placeholder="0"/></div>
-      <div class="fi"><label class="fl">Date</label><input class="finput" id="pmD" type="date"/></div>
-    </div>
-    <div class="fi"><label class="fl">Description</label><input class="finput" id="pmDsc" placeholder="Rent, balance..."/></div>
-    <button class="btn btn-grn btn-sm" id="btnAddPay" style="margin-bottom:12px" onclick="addPay()">+ Add Payment</button>
-    <div class="fsec">Payment History</div>
-    <div id="pmHist" style="overflow-x:auto"></div>
-  </div>
-  <div class="mft"><button class="btn btn-gh btn-sm" onclick="cM('payMod')">Close</button></div>
-</div></div>
-
-<!-- ADVANCE -->
-<div class="mov hidden" id="advMod"><div class="modal" style="max-width:480px">
-  <div class="mhd"><div class="mtitle" id="advModT">Advance Wallet</div><button class="mclose" onclick="cM('advMod')">×</button></div>
-  <div class="mbody">
-    <input type="hidden" id="advTid"/>
-    <div class="advsm">
-      <div class="pms"><div class="pms-l">Total</div><div class="pms-v" id="advTot" style="color:var(--tel-t)">Rs 0</div></div>
-      <div class="pms"><div class="pms-l">Used</div><div class="pms-v" id="advUsd" style="color:var(--org-t)">Rs 0</div></div>
-      <div class="pms"><div class="pms-l">Balance</div><div class="pms-v" id="advBal" style="color:var(--grn-t)">Rs 0</div></div>
-    </div>
-    <div class="fsec">Add Advance</div>
-    <div class="frow">
-      <div class="fi"><label class="fl">Amount (Rs)</label><input class="finput" id="advA" type="number" placeholder="0"/></div>
-      <div class="fi"><label class="fl">Date</label><input class="finput" id="advD" type="date"/></div>
-    </div>
-    <div class="fi"><label class="fl">Notes</label><input class="finput" id="advN" placeholder="Security deposit..."/></div>
-    <button class="btn btn-tel btn-sm" style="margin-bottom:12px" onclick="addAdv()">+ Add Advance</button>
-    <div class="fsec">Entries</div>
-    <div id="advList"></div>
-  </div>
-  <div class="mft"><button class="btn btn-gh btn-sm" onclick="cM('advMod')">Close</button></div>
-</div></div>
-
-<!-- VACATE -->
-<div class="mov hidden" id="vacMod"><div class="modal">
-  <div class="mhd"><div class="mtitle">Vacate Tenant</div><button class="mclose" onclick="cM('vacMod')">×</button></div>
-  <div class="mbody">
-    <input type="hidden" id="vacTid"/>
-    <p style="font-size:12px;color:var(--text2);margin-bottom:10px">Select departure action:</p>
-    <div class="vopt sel" onclick="sVac(this,'refund')" data-a="refund"><span style="font-size:18px">💰</span><div><h4>Refund advance</h4><p>Return remaining balance</p></div></div>
-    <div class="vopt" onclick="sVac(this,'adjust')" data-a="adjust"><span style="font-size:18px">⚖️</span><div><h4>Adjust with pending rent</h4><p>Deduct outstanding from advance</p></div></div>
-    <div class="vopt" onclick="sVac(this,'inactive')" data-a="inactive"><span style="font-size:18px">🔴</span><div><h4>Mark inactive only</h4><p>Keep all records, mark as inactive</p></div></div>
-    <div id="vacNote" style="margin-top:8px;font-size:11px;padding:8px;background:var(--surf);border-radius:var(--rxs);border:1px solid var(--border);color:var(--text2)"></div>
-  </div>
-  <div class="mft"><button class="btn btn-gh btn-sm" onclick="cM('vacMod')">Cancel</button><button class="btn btn-red btn-sm" onclick="doVac()">Confirm</button></div>
-</div></div>
-
-<!-- EXPENSE -->
-<div class="mov hidden" id="expMod"><div class="modal">
-  <div class="mhd"><div class="mtitle" id="expModT">Add Expense</div><button class="mclose" onclick="cM('expMod')">×</button></div>
-  <div class="mbody">
-    <input type="hidden" id="expId"/>
-    <div class="fi"><label class="fl">Title</label><input class="finput" id="expTtl" placeholder="e.g. Plumbing repair"/></div>
-    <div class="frow">
-      <div class="fi"><label class="fl">Amount (Rs)</label><input class="finput" id="expA" type="number" placeholder="0"/></div>
-      <div class="fi"><label class="fl">Date</label><input class="finput" id="expDt" type="date"/></div>
-    </div>
-    <div class="frow">
-      <div class="fi"><label class="fl">Category</label><select class="fsel" id="expCat">
-        <option value="maintenance">🔧 Maintenance</option>
-        <option value="utilities">💡 Utilities</option>
-        <option value="cleaning">🧹 Cleaning</option>
-        <option value="repair">🛠️ Repair</option>
-        <option value="tax">📋 Tax/Legal</option>
-        <option value="other">📦 Other</option>
-      </select></div>
-      <div class="fi"><label class="fl">Paid by</label><input class="finput" id="expBy" placeholder="Owner"/></div>
-    </div>
-    <div class="fi"><label class="fl">Notes</label><input class="finput" id="expNt" placeholder="Details..."/></div>
-    <div class="fi"><label class="fl">Receipt (optional)</label><input class="finput" id="expReceipt" type="file" accept="image/*,application/pdf"/></div>
-  </div>
-  <div class="mft"><button class="btn btn-gh btn-sm" onclick="cM('expMod')">Cancel</button><button class="btn btn-red btn-sm" id="btnSaveExp" onclick="svExp()">Save</button></div>
-</div></div>
-
-<!-- VIEW HISTORY -->
-<div class="mov hidden" id="vhMod"><div class="modal" style="max-width:560px">
-  <div class="mhd"><div class="mtitle" id="vhModT">Payment History</div><button class="mclose" onclick="cM('vhMod')">×</button></div>
-  <div class="mbody">
-    <input type="hidden" id="vhTid"/>
-    <select class="msel" id="vhMo" style="width:100%;margin-bottom:12px" onchange="rVH()"></select>
-    <div id="vhC"></div>
-  </div>
-  <div class="mft"><button class="btn btn-gh btn-sm" onclick="cM('vhMod')">Close</button></div>
-</div></div>
-
-<!-- SHARE -->
-<div class="mov hidden" id="shareMod"><div class="modal" style="max-width:460px">
-  <div class="mhd"><div class="mtitle" id="shareModT">Share Bill</div><button class="mclose" onclick="cM('shareMod')">×</button></div>
-  <div class="mbody">
-    <input type="hidden" id="sTid"/><input type="hidden" id="sMo"/>
-    <div class="fsec" style="border-top:none;padding-top:0">Bill Preview</div>
-    <div class="bprev" id="bprev"></div>
-    <div class="fsec">Share via</div>
-    <div class="sopt wa" onclick="doWA()"><div class="soico">💬</div><div class="soinfo"><h4 style="color:var(--wa)">WhatsApp</h4><p>Send formatted bill to tenant</p></div><span class="btn btn-wa btn-xs">Send</span></div>
-    <div class="sopt pdf" onclick="dlBillPDF()"><div class="soico">📄</div><div class="soinfo"><h4 style="color:#c084fc">Download PDF</h4><p>Full invoice with all details</p></div><span class="btn btn-pdf btn-xs">PDF</span></div>
-    <div class="sopt xl" onclick="dlBillExcel()"><div class="soico">📊</div><div class="soinfo"><h4 style="color:#00c454">Excel / CSV</h4><p>Billing data spreadsheet</p></div><span class="btn btn-xl btn-xs">Excel</span></div>
-    <div class="sopt cp" onclick="cpBill()"><div class="soico">📋</div><div class="soinfo"><h4>Copy Text</h4><p>Paste in SMS, email or any app</p></div><span class="btn btn-gh btn-xs">Copy</span></div>
-  </div>
-  <div class="mft"><button class="btn btn-gh btn-sm" onclick="cM('shareMod')">Close</button></div>
-</div></div>
-
-<script>
-// ══════════════════════════════════════════
-// LOCAL CACHE
-// ══════════════════════════════════════════
-let CUR_USER=null;
-let DB={tenants:[],bills:{},payments:{},advances:{},advUsage:{},useAdv:{},expenses:[],settings:{ownerName:'',ebRate:8}};
-let vacAct='refund',payCtx={tid:'',mo:''},advTid='',isDark=true;
-let unsubTenants=null,unsubExpenses=null;
-
-function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2)}
-function fmtN(n){return Number(n||0).toLocaleString('en-IN')}
-function fmt(n){return'Rs '+fmtN(n)}
-function td(){return new Date().toISOString().split('T')[0]}
-function cm(){return new Date().toISOString().slice(0,7)}
-function gm(){return document.getElementById('gmo').value||cm()}
-function ml(m){if(!m)return'';try{return new Date(m+'-01').toLocaleString('default',{month:'long',year:'numeric'})}catch(e){return m}}
-function nextMonth(m){if(!m)return cm();const d=new Date(m+'-01');d.setMonth(d.getMonth()+1);return d.toISOString().slice(0,7)}
-
-function iT(id){
-  if(!DB.bills[id])DB.bills[id]={};
-  if(!DB.payments[id])DB.payments[id]={};
-  if(!DB.advances[id])DB.advances[id]=[];
-  if(!DB.advUsage[id])DB.advUsage[id]={};
-  if(!DB.useAdv[id])DB.useAdv[id]={};
-}
-function gBill(tid,m){return(DB.bills[tid]||{})[m]||{rent:0,water:0,other:0,prev:0,curr:0,rate:DB.settings?.ebRate||8}}
-function gPays(tid,m){return((DB.payments[tid]||{})[m])||[]}
-function gAdvs(tid){return DB.advances[tid]||[]}
-function totAdv(tid){return gAdvs(tid).reduce((s,a)=>s+Number(a.amount),0)}
-function usdAdv(tid){return Object.values(DB.advUsage[tid]||{}).reduce((s,v)=>s+Number(v),0)}
-function cEB(b){const u=Math.max(0,(b.curr||0)-(b.prev||0));return{units:u,eb:u*(b.rate||8)}}
-function cTot(b){const{eb}=cEB(b);return Number(b.rent||0)+Number(b.water||0)+Number(b.other||0)+eb}
-function cPaid(tid,m){return gPays(tid,m).reduce((s,p)=>s+Number(p.amount),0)}
-function pSt(paid,total){if(total<=0||paid<=0)return'unpaid';if(paid>=total)return'paid';return'partial'}
-
-// ══════════════════════════════════════════
-// FIREBASE INIT
-// ══════════════════════════════════════════
-window.addEventListener('firebase-ready',()=>{
-  document.getElementById('boot').style.display='none';
-  document.getElementById('auth').style.display='flex';
-  const f=window.fb;
-
-  f.onAuthStateChanged(f.auth,async(user)=>{
-    if(user){CUR_USER=user;await loadProfile();startListeners();showApp();}
-    else{CUR_USER=null;stopListeners();document.getElementById('app').classList.remove('on');document.getElementById('auth').style.display='flex';}
-  });
-
-  window.doUp=async()=>{
-    const name=document.getElementById('suN').value.trim(),mail=document.getElementById('suE').value.trim(),pass=document.getElementById('suP').value;
-    if(!name||!mail||!pass)return aErr('Fill all fields.');
-    if(pass.length<6)return aErr('Password min 6 chars.');
-    setBL('btnUp',true);
-    try{
-      const cred=await f.createUserWithEmailAndPassword(f.auth,mail,pass);
-      await f.updateProfile(cred.user,{displayName:name});
-      await f.setDoc(f.doc(f.db,'users',cred.user.uid),{name,email:mail,ownerName:name,ebRate:8,createdAt:f.serverTimestamp()});
-      aOk('Account created! Signing you in…');
-    }catch(err){aErr(authMsg(err.code));}
-    setBL('btnUp',false);
-  };
-
-  window.doIn=async()=>{
-    const mail=document.getElementById('siE').value.trim(),pass=document.getElementById('siP').value;
-    if(!mail||!pass)return aErr('Fill all fields.');
-    setBL('btnIn',true);
-    try{await f.signInWithEmailAndPassword(f.auth,mail,pass);}
-    catch(err){aErr(authMsg(err.code));}
-    setBL('btnIn',false);
-  };
-
-  window.doGoogle=async()=>{
-    setBL('btnGoogle',true);
-    try{
-      const cred=await f.signInWithPopup(f.auth,f.googleProvider);
-      const uRef=f.doc(f.db,'users',cred.user.uid);
-      const snap=await f.getDoc(uRef);
-      if(!snap.exists())await f.setDoc(uRef,{name:cred.user.displayName||'Owner',email:cred.user.email,ownerName:cred.user.displayName||'Owner',ebRate:8,createdAt:f.serverTimestamp()});
-    }catch(err){aErr(authMsg(err.code));}
-    setBL('btnGoogle',false);
-  };
-
-  window.doOut=async()=>{
-    if(!confirm('Sign out?'))return;
-    stopListeners();
-    await f.signOut(f.auth);
-    toast('Signed out','');
-  };
-
-  async function loadProfile(){
-    const snap=await f.getDoc(f.doc(f.db,'users',CUR_USER.uid));
-    if(snap.exists()){const p=snap.data();DB.settings={ownerName:p.ownerName||p.name||'',ebRate:p.ebRate||8};}
-    else DB.settings={ownerName:CUR_USER.displayName||'Owner',ebRate:8};
-  }
-
-  function startListeners(){
-    const uid=CUR_USER.uid;
-    const tq=f.query(f.collection(f.db,'users',uid,'tenants'),f.orderBy('createdAt','asc'));
-    unsubTenants=f.onSnapshot(tq,async(snap)=>{
-      DB.tenants=snap.docs.map(d=>({id:d.id,...d.data()}));
-      for(const t of DB.tenants){iT(t.id);await loadSubData(t.id);}
-      ra();
-    });
-    const eq=f.query(f.collection(f.db,'users',uid,'expenses'),f.orderBy('date','desc'));
-    unsubExpenses=f.onSnapshot(eq,(snap)=>{
-      DB.expenses=snap.docs.map(d=>({id:d.id,...d.data()}));
-      rExpPage();rDash();
-    });
-  }
-  function stopListeners(){if(unsubTenants){unsubTenants();unsubTenants=null;}if(unsubExpenses){unsubExpenses();unsubExpenses=null;}}
-
-  async function loadSubData(tid){
-    const uid=CUR_USER.uid;
-    // Bills
-    const bs=await f.getDocs(f.collection(f.db,'users',uid,'tenants',tid,'bills'));
-    DB.bills[tid]={};bs.forEach(d=>{DB.bills[tid][d.id]=d.data();});
-    // Payments
-    const ps=await f.getDocs(f.collection(f.db,'users',uid,'tenants',tid,'payments'));
-    DB.payments[tid]={};ps.forEach(d=>{const p=d.data();if(!DB.payments[tid][p.month])DB.payments[tid][p.month]=[];DB.payments[tid][p.month].push({id:d.id,...p});});
-    // Advances
-    const as=await f.getDocs(f.collection(f.db,'users',uid,'tenants',tid,'advances'));
-    DB.advances[tid]=as.docs.map(d=>({id:d.id,...d.data()}));
-    // AdvUsage
-    const au=await f.getDocs(f.collection(f.db,'users',uid,'tenants',tid,'advUsage'));
-    DB.advUsage[tid]={};au.forEach(d=>{DB.advUsage[tid][d.id]=d.data().amount;});
-  }
-
-  // FIREBASE CRUD
-  window.fbAddTenant=async(data)=>{const r=await f.addDoc(f.collection(f.db,'users',CUR_USER.uid,'tenants'),{...data,createdAt:f.serverTimestamp()});return r.id;};
-  window.fbUpdateTenant=async(tid,data)=>await f.updateDoc(f.doc(f.db,'users',CUR_USER.uid,'tenants',tid),data);
-  window.fbDeleteTenant=async(tid)=>await f.deleteDoc(f.doc(f.db,'users',CUR_USER.uid,'tenants',tid));
-  window.fbSaveBill=async(tid,month,bill)=>{await f.setDoc(f.doc(f.db,'users',CUR_USER.uid,'tenants',tid,'bills',month),bill);await loadSubData(tid);};
-  window.fbAddPayment=async(tid,month,p)=>{await f.addDoc(f.collection(f.db,'users',CUR_USER.uid,'tenants',tid,'payments'),{...p,month,createdAt:f.serverTimestamp()});await loadSubData(tid);};
-  window.fbDeletePayment=async(tid,pid)=>{await f.deleteDoc(f.doc(f.db,'users',CUR_USER.uid,'tenants',tid,'payments',pid));await loadSubData(tid);};
-  window.fbAddAdvance=async(tid,adv)=>{await f.addDoc(f.collection(f.db,'users',CUR_USER.uid,'tenants',tid,'advances'),{...adv,createdAt:f.serverTimestamp()});await loadSubData(tid);};
-  window.fbDeleteAdvance=async(tid,aid)=>{await f.deleteDoc(f.doc(f.db,'users',CUR_USER.uid,'tenants',tid,'advances',aid));await loadSubData(tid);};
-  window.fbSetAdvUsage=async(tid,mo,amt)=>{await f.setDoc(f.doc(f.db,'users',CUR_USER.uid,'tenants',tid,'advUsage',mo),{amount:amt});await loadSubData(tid);};
-  window.fbDeleteAdvUsage=async(tid,mo)=>{await f.deleteDoc(f.doc(f.db,'users',CUR_USER.uid,'tenants',tid,'advUsage',mo));await loadSubData(tid);};
-  window.fbAddExpense=async(exp)=>await f.addDoc(f.collection(f.db,'users',CUR_USER.uid,'expenses'),{...exp,createdAt:f.serverTimestamp()});
-  window.fbUpdateExpense=async(id,exp)=>await f.updateDoc(f.doc(f.db,'users',CUR_USER.uid,'expenses',id),exp);
-  window.fbDeleteExpense=async(id)=>await f.deleteDoc(f.doc(f.db,'users',CUR_USER.uid,'expenses',id));
-  window.fbUploadFile=async(path,file)=>{const r=f.ref(f.storage,path);await f.uploadBytes(r,file);return await f.getDownloadURL(r);};
-  window.fbSaveSettings=async(s)=>await f.setDoc(f.doc(f.db,'users',CUR_USER.uid),s,{merge:true});
-
-  function setBL(id,l){const b=document.getElementById(id);if(!b)return;b.disabled=l;if(l){b.dataset.orig=b.innerHTML;b.innerHTML='⏳ Please wait...';}else if(b.dataset.orig)b.innerHTML=b.dataset.orig;}
-  function authMsg(code){
-    const m={'auth/email-already-in-use':'Email already registered.','auth/invalid-email':'Invalid email.','auth/weak-password':'Password min 6 chars.','auth/user-not-found':'No account with this email.','auth/wrong-password':'Wrong password.','auth/invalid-credential':'Invalid email or password.','auth/popup-closed-by-user':'Google sign-in cancelled.','auth/network-request-failed':'Network error.','auth/too-many-requests':'Too many attempts.'};
-    return m[code]||'Error: '+code;
-  }
+// AUTH STATE
+auth.onAuthStateChanged(user=>{
+    if(user){
+        loginBox.style.display="none";
+        app.style.display="block";
+        loadTenants();
+    }
 });
 
-// ══ AUTH TABS ══
-function stab(t){
-  document.querySelectorAll('.auth-tab').forEach((el,i)=>el.classList.toggle('on',(i===0&&t==='in')||(i===1&&t==='up')));
-  document.getElementById('inF').style.display=t==='in'?'block':'none';
-  document.getElementById('upF').style.display=t==='up'?'block':'none';
-  document.getElementById('atogT').innerHTML=t==='in'?"No account? <a onclick=\"stab('up')\">Sign up</a>":"Have one? <a onclick=\"stab('in')\">Sign in</a>";
-  document.getElementById('aerr').style.display='none';
-  document.getElementById('aok').style.display='none';
-}
-function aErr(m){const e=document.getElementById('aerr');e.textContent=m;e.style.display='block';document.getElementById('aok').style.display='none';}
-function aOk(m){const e=document.getElementById('aok');e.textContent=m;e.style.display='block';document.getElementById('aerr').style.display='none';}
-
-function showApp(){
-  document.getElementById('auth').style.display='none';
-  document.getElementById('app').classList.add('on');
-  const u=CUR_USER,name=u.displayName||DB.settings.ownerName||'User';
-  const ini=name.split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
-  document.getElementById('topAv').textContent=ini;
-  document.getElementById('sbAv').textContent=ini;
-  document.getElementById('sbName').textContent=name;
-  document.getElementById('sbEmail').textContent=u.email||'';
-  document.getElementById('settOwner').value=DB.settings.ownerName||name;
-  document.getElementById('settRate').value=DB.settings.ebRate||8;
-  const pid=(window.fb?.auth?.app?.options?.projectId)||'—';
-  document.getElementById('fbProjectId').textContent=pid;
-  document.getElementById('fbUserId').textContent=u.uid;
-  populateMo();ra();
+// NAV
+function show(page){
+    dashboard.style.display="none";
+    add.style.display="none";
+    list.style.display="none";
+    document.getElementById(page).style.display="block";
 }
 
-// ══ THEME ══
-function toggleTheme(){
-  isDark=!isDark;
-  document.documentElement.setAttribute('data-theme',isDark?'dark':'light');
-  const lbl=isDark?'🌙 Dark':'☀️ Light';
-  document.getElementById('thBtn').textContent=lbl;
-  const sb=document.getElementById('settThemeBtn');if(sb)sb.textContent=isDark?'🌙 Dark Mode':'☀️ Light Mode';
-  try{localStorage.setItem('rcfb_theme',isDark?'dark':'light')}catch(e){}
-}
-
-// ══ SIDEBAR ══
-function toggleSB(){const s=document.getElementById('sidebar'),o=document.getElementById('sbOv');s.classList.toggle('hidden');o.classList.toggle('on')}
-function closeSB(){document.getElementById('sidebar').classList.add('hidden');document.getElementById('sbOv').classList.remove('on')}
-function gp(n){
-  document.querySelectorAll('.page').forEach(p=>p.classList.remove('on'));
-  document.getElementById('page-'+n).classList.add('on');
-  document.querySelectorAll('.ni').forEach(el=>el.classList.remove('on'));
-  const ni=document.querySelector(`.ni[onclick="gp('${n}')"]`);if(ni)ni.classList.add('on');
-  if(n==='bills')rBillsPage();if(n==='payments')rPayPage();if(n==='expenses')rExpPage();
-  if(n==='advance')rAdvPage();if(n==='history')rHistPage();if(n==='dashboard')rDash();
-  if(n==='reports')rReports();if(n==='settings')rSettings();
-  if(window.innerWidth<769)closeSB();
-}
-
-// ══ MONTH ══
-function moOpts(sel,val){
-  const mo=[],now=new Date();
-  for(let i=-2;i<=11;i++){const d=new Date(now.getFullYear(),now.getMonth()-i,1);mo.push({val:d.toISOString().slice(0,7),label:d.toLocaleString('default',{month:'long',year:'numeric'})});}
-  const cur=val||cm();
-  sel.innerHTML='<option value="">All months</option>'+mo.map(m=>`<option value="${m.val}"${m.val===cur?' selected':''}>${m.label}</option>`).join('');
-}
-function populateMo(){moOpts(document.getElementById('gmo'),cm());moOpts(document.getElementById('vhMo'),'');}
-
-function ra(){
-  document.getElementById('nbadge').textContent=DB.tenants.filter(t=>t.status==='active').length;
-  rDash();rTenants();rExpPage();
-}
-
-// ══ STAT CARDS ══
-const SC_DEFS=[
-  {l:'Total Tenants',icon:'🏘️',sub:'registered',cls:'sc-purple',key:'total'},
-  {l:'Active',icon:'✅',sub:'tenants',cls:'sc-green',key:'active'},
-  {l:'Monthly Due',icon:'🧾',sub:'this month',cls:'sc-gold',key:'due'},
-  {l:'Collected',icon:'💰',sub:'collected',cls:'sc-teal',key:'paid'},
-  {l:'Pending',icon:'⏳',sub:'outstanding',cls:'sc-red',key:'pend'},
-  {l:'Expenses',icon:'📉',sub:'this month',cls:'sc-orange',key:'exp'},
-  {l:'Net Income',icon:'📈',sub:'after expenses',cls:'sc-pink',key:'net'},
-];
-function buildSC(data,container){
-  container.innerHTML=SC_DEFS.map(d=>{const val=data[d.key]??'—';return`<div class="sc ${d.cls}"><div class="sc-bg"></div><div class="sc-glow"></div><div class="sc-icon">${d.icon}</div><div class="sc-lbl">${d.l}</div><div class="sc-val">${val}</div><div class="sc-sub">${d.sub}</div><div class="sc-bar"></div></div>`;}).join('');
-}
-function calcDash(m){
-  let due=0,paid=0;
-  DB.tenants.filter(t=>t.status==='active').forEach(t=>{const b=gBill(t.id,m);due+=cTot(b);paid+=cPaid(t.id,m);});
-  const expL=(DB.expenses||[]).filter(e=>!m||(e.date||'').slice(0,7)===m);
-  const exp=expL.reduce((s,e)=>s+Number(e.amount),0);
-  return{total:DB.tenants.length,active:DB.tenants.filter(t=>t.status==='active').length,due:fmt(due),paid:fmt(paid),pend:fmt(Math.max(0,due-paid)),exp:fmt(exp),net:fmt(paid-exp),_due:due,_paid:paid,_exp:exp};
-}
-
-function rDash(){
-  const m=gm();
-  buildSC(calcDash(m),document.getElementById('dashSC'));
-  const expL=(DB.expenses||[]).filter(e=>!m||(e.date||'').slice(0,7)===m).sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,5);
-  document.getElementById('dashExp').innerHTML=expL.length?expL.map(e=>{const c=EXP[e.cat]||EXP.other;return`<div class="erow"><span style="font-size:16px">${c.icon}</span><div class="einfo"><div class="etitle">${e.title}</div><div class="emeta">${e.date} · ${c.label}</div></div><div class="eamt">${fmt(e.amount)}</div></div>`;}).join(''):`<div class="empty"><div class="empty-ico">💸</div><h3>No expenses</h3></div>`;
-}
-
-function rTenants(){
-  const m=gm(),g=document.getElementById('tGrid');
-  if(!DB.tenants.length){g.innerHTML=`<div class="empty" style="grid-column:1/-1"><div class="empty-ico">🏘️</div><h3>No tenants yet</h3><p>Add your first tenant to get started</p></div>`;return;}
-  g.innerHTML=DB.tenants.map(t=>tCard(t,m)).join('');
-}
-function tCard(t,m){
-  iT(t.id);
-  const b=gBill(t.id,m);const{units,eb}=cEB(b);const total=cTot(b);const paid=cPaid(t.id,m);
-  const rem=Math.max(0,total-paid);const pct=total>0?Math.min(100,Math.round(paid/total*100)):0;
-  const stat=pSt(paid,total);const useAdv=(DB.useAdv[t.id]||{})[m]||false;const advBal=Math.max(0,totAdv(t.id)-usdAdv(t.id));
-  const ini=(t.name||'?').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
-  const smap={paid:'b-paid',partial:'b-part',unpaid:'b-unp'};const slbl={paid:'Paid',partial:'Partial',unpaid:'Unpaid'};
-  const avatar=t.photoURL?`<img src="${t.photoURL}" alt="${t.name}"/>`:`${ini}`;
-  return`<div class="tcard">
-  <div class="thead">
-    <div class="tav">${avatar}</div>
-    <div class="tmeta"><h3>${t.name}</h3><p>🏠 ${t.room} · 📞 ${t.phone||'—'}</p><p style="font-size:10px;color:var(--text3)">Since ${t.joinDate||'—'}</p></div>
-    <span class="badge bpos ${t.status==='active'?'b-act':'b-ina'}">${t.status==='active'?'Active':'Inactive'}</span>
-  </div>
-  <div class="tbody">
-    <div class="brow"><span class="blbl">🏠 Rent</span><span class="bval">${fmt(b.rent)}</span></div>
-    <div class="brow"><span class="blbl">💧 Water</span><span class="bval">${fmt(b.water)}</span></div>
-    <div class="brow"><span class="blbl">📦 Others</span><span class="bval">${fmt(b.other)}</span></div>
-    <div class="ebbox">
-      <div class="brow"><span class="blbl">Meter</span><span class="bval">${b.prev||0} → ${b.curr||0}</span></div>
-      <div class="ebu">${units} <span>units consumed</span></div>
-      <div class="brow"><span class="blbl">⚡ EB Amount</span><span class="bval em">${fmt(eb)}</span></div>
-    </div>
-    <div class="tbar">
-      <div><div style="font-size:10px;color:var(--text2)">Total Due</div><div class="tv">${fmt(total)}</div></div>
-      <span class="badge ${smap[stat]}">${slbl[stat]}</span>
-    </div>
-    <div class="pbar">
-      <div class="pt"><div class="pf" style="width:${pct}%"></div></div>
-      <div class="pl"><span>Paid: ${fmt(paid)}</span><span>Rem: ${fmt(rem)}</span></div>
-    </div>
-    <div class="advrow"><span style="color:var(--tel-t);font-weight:700">💎 Advance</span><span style="color:var(--tel-t);font-weight:700">${fmt(advBal)}</span></div>
-    <div class="togrow"><span class="toglbl">⚡ Use advance for rent</span><div class="tog ${useAdv?'on':''}" onclick="togAdv('${t.id}','${m}')"></div></div>
-    ${useAdv&&advBal>0?`<div style="font-size:10px;color:var(--tel-t);text-align:center;margin-top:3px">Deducting ${fmt(Math.min(advBal,rem))} from advance</div>`:''}
-  </div>
-  <div class="tacts">
-    <button class="btn btn-gld btn-xs" onclick="oBillM('${t.id}','${m}')">⚡ Bill</button>
-    <button class="btn btn-grn btn-xs" onclick="oPayM('${t.id}','${m}')">+ Payment</button>
-    <button class="btn btn-gh btn-xs" onclick="oEditT('${t.id}')">✏️ Edit</button>
-    <button class="btn btn-tel btn-xs" onclick="oAdvM('${t.id}')">💎 Advance</button>
-    <button class="btn btn-gh btn-xs" onclick="oVH('${t.id}')">📄 History</button>
-    <button class="btn btn-org btn-xs" onclick="oVac('${t.id}')">🚪</button>
-    <button class="btn btn-red btn-xs" onclick="delT('${t.id}')">🗑️</button>
-  </div>
-  <div class="share-strip">
-    <span class="ssl">SHARE BILL</span>
-    <button class="btn btn-wa btn-xs" onclick="oShare('${t.id}','${m}')">💬 WhatsApp</button>
-    <button class="btn btn-pdf btn-xs" onclick="oShare('${t.id}','${m}')">📄 PDF</button>
-    <button class="btn btn-xl btn-xs" onclick="oShare('${t.id}','${m}')">📊 Excel</button>
-  </div>
-  </div>`;
-}
-
-// PAGE RENDERS
-function rBillsPage(){
-  const m=gm();
-  document.getElementById('bPage').innerHTML=`<div class="sechd"><div class="sectl"><div class="dot" style="background:var(--gold)"></div>Bills & EB – ${ml(m)}</div></div>`+(DB.tenants.length?DB.tenants.map(t=>{
-    iT(t.id);const b=gBill(t.id,m);const{units,eb}=cEB(b);const total=cTot(b);
-    const ini=(t.name||'?').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
-    return`<div class="tcard" style="margin-bottom:10px"><div class="thead"><div class="tav">${ini}</div><div class="tmeta"><h3>${t.name}</h3><p>${t.room}</p></div></div><div class="tbody"><div class="brow"><span class="blbl">Rent</span><span class="bval">${fmt(b.rent)}</span></div><div class="brow"><span class="blbl">Water</span><span class="bval">${fmt(b.water)}</span></div><div class="brow"><span class="blbl">EB (${units}u x Rs${b.rate||8})</span><span class="bval em">${fmt(eb)}</span></div><div class="brow" style="border-top:1px solid var(--border);padding-top:5px;margin-top:4px;font-weight:700"><span>Total</span><span style="color:var(--acc-t)">${fmt(total)}</span></div></div><div class="tacts"><button class="btn btn-gld btn-xs" onclick="oBillM('${t.id}','${m}')">✏️ Edit Bill</button><button class="btn btn-wa btn-xs" onclick="oShare('${t.id}','${m}')">💬 Share</button><button class="btn btn-pdf btn-xs" onclick="oShare('${t.id}','${m}')">📄 PDF</button></div></div>`;
-  }).join(''):`<div class="empty"><div class="empty-ico">⚡</div><h3>No tenants</h3></div>`);
-}
-function rPayPage(){
-  const m=gm();
-  document.getElementById('payPage').innerHTML=`<div class="sechd"><div class="sectl"><div class="dot" style="background:var(--green)"></div>Payments – ${ml(m)}</div></div>`+(DB.tenants.length?DB.tenants.map(t=>{
-    const b=gBill(t.id,m);const total=cTot(b);const paid=cPaid(t.id,m);const pct=total>0?Math.min(100,Math.round(paid/total*100)):0;
-    const stat=pSt(paid,total);const sm={paid:'b-paid',partial:'b-part',unpaid:'b-unp'};
-    return`<div class="erow" style="flex-wrap:wrap;gap:8px;margin-bottom:8px"><div style="flex:1;min-width:140px"><div style="font-size:13px;font-weight:700">${t.name}</div><div style="font-size:11px;color:var(--text2)">${t.room}</div><div class="pt" style="margin-top:5px"><div class="pf" style="width:${pct}%"></div></div><div class="pl"><span>Paid ${fmt(paid)}</span><span>Due ${fmt(total)}</span></div></div><div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap"><span class="badge ${sm[stat]}">${stat}</span><button class="btn btn-grn btn-xs" onclick="oPayM('${t.id}','${m}')">+ Payment</button><button class="btn btn-gh btn-xs" onclick="oVH('${t.id}')">📄 History</button></div></div>`;
-  }).join(''):`<div class="empty"><div class="empty-ico">💸</div><h3>No tenants</h3></div>`);
-}
-function rAdvPage(){
-  document.getElementById('advPage').innerHTML=`<div class="sechd"><div class="sectl"><div class="dot" style="background:var(--teal)"></div>Advance Wallets</div></div>`+(DB.tenants.length?DB.tenants.map(t=>{
-    iT(t.id);const tot=totAdv(t.id),used=usdAdv(t.id),bal=Math.max(0,tot-used);
-    return`<div class="erow" style="flex-wrap:wrap;gap:8px;margin-bottom:8px"><div style="flex:1;min-width:130px"><div style="font-size:13px;font-weight:700">${t.name}</div><div style="font-size:11px;color:var(--text2)">${t.room}</div></div><div style="display:flex;gap:12px;font-size:11px;flex-wrap:wrap"><span>Total: <b style="color:var(--tel-t)">${fmt(tot)}</b></span><span>Used: <b style="color:var(--org-t)">${fmt(used)}</b></span><span>Bal: <b style="color:var(--grn-t)">${fmt(bal)}</b></span></div><button class="btn btn-tel btn-xs" onclick="oAdvM('${t.id}')">💎 Manage</button></div>`;
-  }).join(''):`<div class="empty"><div class="empty-ico">💎</div><h3>No tenants</h3></div>`);
-}
-function rHistPage(){
-  const m=gm();let rows='';
-  DB.tenants.forEach(t=>{gPays(t.id,m).forEach(p=>{rows+=`<tr><td>${t.name}</td><td>${t.room}</td><td>${p.date}</td><td>${p.desc||'—'}</td><td class="am">${fmt(p.amount)}</td></tr>`;});});
-  document.getElementById('histPage').innerHTML=`<div class="sechd"><div class="sectl"><div class="dot" style="background:var(--text2)"></div>History – ${ml(m)}</div></div>`+(rows?`<div style="overflow-x:auto"><table class="htable"><thead><tr><th>Tenant</th><th>Room</th><th>Date</th><th>Desc</th><th>Amount</th></tr></thead><tbody>${rows}</tbody></table></div>`:`<div class="empty"><div class="empty-ico">📋</div><h3>No records</h3></div>`);
-}
-
-const EXP={maintenance:{label:'Maintenance',icon:'🔧',color:'var(--gld-t)',bg:'var(--gld-bg)'},utilities:{label:'Utilities',icon:'💡',color:'var(--acc-t)',bg:'var(--acc-bg)'},cleaning:{label:'Cleaning',icon:'🧹',color:'var(--tel-t)',bg:'var(--tel-bg)'},repair:{label:'Repair',icon:'🛠️',color:'var(--org-t)',bg:'var(--org-bg)'},tax:{label:'Tax/Legal',icon:'📋',color:'var(--red-t)',bg:'var(--red-bg)'},other:{label:'Other',icon:'📦',color:'var(--text2)',bg:'var(--card)'}};
-function rExpPage(){
-  if(!DB.expenses)DB.expenses=[];
-  const m=gm(),cf=(document.getElementById('eCatF')||{}).value||'';
-  let list=DB.expenses;if(m)list=list.filter(e=>(e.date||'').slice(0,7)===m);if(cf)list=list.filter(e=>e.cat===cf);
-  list=[...list].sort((a,b)=>(b.date||'').localeCompare(a.date||''));
-  const byCat={};(DB.expenses||[]).filter(e=>!m||(e.date||'').slice(0,7)===m).forEach(e=>{byCat[e.cat]=(byCat[e.cat]||0)+Number(e.amount)});
-  const sc=document.getElementById('expSC');
-  if(sc)sc.innerHTML=Object.entries(byCat).map(([cat,amt])=>{const c=EXP[cat]||EXP.other;return`<div class="sc sc-red" style="--gc:var(--red)"><div class="sc-bg"></div><div class="sc-icon">${c.icon}</div><div class="sc-lbl">${c.label}</div><div class="sc-val" style="font-size:15px;color:${c.color}">${fmt(amt)}</div><div class="sc-bar"></div></div>`;}).join('');
-  const el=document.getElementById('expList');if(!el)return;
-  if(!list.length){el.innerHTML=`<div class="empty"><div class="empty-ico">💸</div><h3>No expenses</h3></div>`;return;}
-  const tot=list.reduce((s,e)=>s+Number(e.amount),0);
-  el.innerHTML=list.map(e=>{const c=EXP[e.cat]||EXP.other;return`<div class="erow"><span style="font-size:16px">${c.icon}</span><div class="einfo"><div class="etitle">${e.title}</div><div class="emeta"><span class="catbadge" style="background:${c.bg};color:${c.color}">${c.label}</span>· ${e.date}${e.paidBy?' · '+e.paidBy:''}${e.notes?`<br><span style="color:var(--text3)">${e.notes}</span>`:''}${e.receiptURL?`<br><a href="${e.receiptURL}" target="_blank" class="emeta">📎 Receipt</a>`:''}</div></div><div class="eamt">${fmt(e.amount)}</div><div class="eacts"><button class="btn btn-gh btn-xs" onclick="oEditExp('${e.id}')">✏️</button><button class="btn btn-red btn-xs" onclick="delExp('${e.id}')">🗑️</button></div></div>`;}).join('')+`<div style="display:flex;justify-content:flex-end;padding:9px 4px 0;border-top:1px solid var(--border);margin-top:7px;font-size:11px;gap:7px;color:var(--text2)">Total: <b style="color:var(--red-t)">${fmt(tot)}</b></div>`;
-}
-
-// ══════════════════════════════════════════
-// PREMIUM REPORTS
-// ══════════════════════════════════════════
-function rReports(){
-  const m=gm();
-  document.getElementById('chartMoLabel').textContent=ml(m)||'All time';
-  const d=calcDash(m);
-  const {_due:due,_paid:paid,_exp:exp}=d;
-  const pend=Math.max(0,due-paid);
-  const net=paid-exp;
-  const collRate=due>0?Math.round(paid/due*100):0;
-
-  // Hero section
-  document.getElementById('repHero').innerHTML=`
-    <div class="rep-hero-title">📈 Monthly Financial Summary</div>
-    <div class="rep-hero-sub">${ml(m)} · ${DB.settings.ownerName||'Owner'}</div>
-    <div class="rep-hero-grid">
-      <div class="rep-hero-stat">
-        <div class="rep-hero-stat-lbl">Net Income</div>
-        <div class="rep-hero-stat-val" style="color:${net>=0?'var(--grn-t)':'var(--red-t)'}">${fmt(net)}</div>
-      </div>
-      <div class="rep-hero-stat">
-        <div class="rep-hero-stat-lbl">Collection Rate</div>
-        <div class="rep-hero-stat-val" style="color:var(--tel-t)">${collRate}%</div>
-      </div>
-      <div class="rep-hero-stat">
-        <div class="rep-hero-stat-lbl">Active Tenants</div>
-        <div class="rep-hero-stat-val" style="color:var(--acc-t)">${DB.tenants.filter(t=>t.status==='active').length}</div>
-      </div>
-    </div>`;
-
-  // Metric cards
-  const cards=[
-    {icon:'🧾',label:'Total Billed',val:fmt(due),sub:'this month',color:'var(--gld-t)',bar:'linear-gradient(90deg,var(--gold),transparent)'},
-    {icon:'💰',label:'Collected',val:fmt(paid),sub:'received',color:'var(--grn-t)',bar:'linear-gradient(90deg,var(--green),transparent)'},
-    {icon:'⏳',label:'Pending',val:fmt(pend),sub:'outstanding',color:'var(--red-t)',bar:'linear-gradient(90deg,var(--red),transparent)'},
-    {icon:'🔴',label:'Expenses',val:fmt(exp),sub:'total spent',color:'var(--org-t)',bar:'linear-gradient(90deg,var(--orange),transparent)'},
-    {icon:net>=0?'📈':'📉',label:'Net Income',val:fmt(net),sub:'after expenses',color:net>=0?'var(--grn-t)':'var(--red-t)',bar:`linear-gradient(90deg,${net>=0?'var(--green)':'var(--red)'},transparent)`},
-    {icon:'📊',label:'Collection %',val:collRate+'%',sub:'of billed amount',color:'var(--tel-t)',bar:'linear-gradient(90deg,var(--teal),transparent)'},
-  ];
-  document.getElementById('repCards').innerHTML=cards.map(c=>`
-    <div class="rep-card">
-      <div class="rep-card-icon">${c.icon}</div>
-      <h4>${c.label}</h4>
-      <div class="rep-val" style="color:${c.color}">${c.val}</div>
-      <div class="rep-sub">${c.sub}</div>
-      <div class="rep-card-bar" style="background:${c.bar}"></div>
-    </div>`).join('');
-
-  // Premium bar chart
-  drawChart(paid,exp,pend,net);
-
-  // Per-tenant breakdown
-  const rows=DB.tenants.map(t=>{
-    const b=gBill(t.id,m);const total=cTot(b);const p=cPaid(t.id,m);const rem=Math.max(0,total-p);
-    const pct=total>0?Math.min(100,Math.round(p/total*100)):0;
-    const stat=pSt(p,total);
-    const sm={paid:'b-paid',partial:'b-part',unpaid:'b-unp'};
-    const ini=t.name.split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
-    const fillColor=stat==='paid'?'var(--green)':stat==='partial'?'var(--orange)':'var(--red)';
-    return`<div class="trep-row">
-      <div class="trep-av">${ini}</div>
-      <div class="trep-info">
-        <div class="trep-name">${t.name}</div>
-        <div class="trep-room">${t.room}</div>
-        <div class="trep-bar"><div class="trep-fill" style="width:${pct}%;background:${fillColor}"></div></div>
-      </div>
-      <div class="trep-nums">
-        <span style="font-size:11px;color:var(--text2)">Due: <b style="color:var(--text)">${fmt(total)}</b></span>
-        <span style="font-size:11px;color:var(--text2)">Paid: <b style="color:var(--grn-t)">${fmt(p)}</b></span>
-        <span style="font-size:11px;color:var(--text2)">Rem: <b style="color:var(--red-t)">${fmt(rem)}</b></span>
-      </div>
-      <span class="badge ${sm[stat]}" style="flex-shrink:0">${stat}</span>
-    </div>`;
-  }).join('');
-  document.getElementById('tenantRepTable').innerHTML=rows||`<div class="empty"><div class="empty-ico">📊</div><h3>No data</h3></div>`;
-}
-
-function drawChart(income,exp,pend,net){
-  const svg=document.getElementById('mainChart');
-  const W=svg.parentElement.clientWidth-40||300;const H=200;
-  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
-  const max=Math.max(income,exp,pend,Math.abs(net),1);
-  const bW=Math.min(50,W/8);const gap=W/5;const yBase=H-30;const yMax=20;
-  const sc=(v)=>yBase-(Math.abs(v)/max)*(yBase-yMax);
-  const bars=[
-    {v:income,c:'#6c63ff',x:gap*.6,l:'Income',lc:'#b3adff'},
-    {v:exp,c:'#ff1744',x:gap*1.6,l:'Expense',lc:'#ff6b81'},
-    {v:pend,c:'#00e5ff',x:gap*2.6,l:'Pending',lc:'#66f2ff'},
-    {v:net,c:net>=0?'#00e676':'#ff1744',x:gap*3.6,l:'Net',lc:net>=0?'#4dffaa':'#ff6b81'},
-  ];
-  const grid=[0.25,0.5,0.75,1].map(f=>{
-    const y=yBase-(f*(yBase-yMax));
-    return`<line x1="30" y1="${y}" x2="${W}" y2="${y}" stroke="#1e2640" stroke-width="1" stroke-dasharray="4,4"/>
-    <text x="28" y="${y+3}" fill="#3d4a6b" font-size="8" text-anchor="end">${fmtN(Math.round(max*f))}</text>`;
-  }).join('');
-  const rects=bars.map(b=>{
-    const h=Math.max(2,yBase-sc(b.v));
-    return`<rect x="${b.x-bW/2}" y="${sc(b.v)}" width="${bW}" height="${h}" rx="5" fill="${b.c}" opacity=".85"/>
-    <text x="${b.x}" y="${sc(b.v)-6}" text-anchor="middle" fill="${b.lc}" font-size="9" font-weight="bold">${fmtN(Math.round(b.v))}</text>
-    <text x="${b.x}" y="${H-10}" text-anchor="middle" fill="#8892b0" font-size="9">${b.l}</text>`;
-  }).join('');
-  svg.innerHTML=`<defs><filter id="glow"><feGaussianBlur stdDeviation="2" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>${grid}${rects}`;
-}
-
-// ══ SETTINGS ══
-function rSettings(){
-  document.getElementById('settOwner').value=DB.settings.ownerName||'';
-  document.getElementById('settRate').value=DB.settings.ebRate||8;
-}
-async function saveOwner(){
-  const v=document.getElementById('settOwner').value.trim();if(!v)return;
-  DB.settings.ownerName=v;
-  await window.fbSaveSettings({ownerName:v});
-  toast('Owner name saved','ok');
-}
-async function saveRate(){
-  const v=Number(document.getElementById('settRate').value);if(!v||v<=0)return;
-  DB.settings.ebRate=v;
-  await window.fbSaveSettings({ebRate:v});
-  toast('EB rate saved','ok');
-}
-
-// ══ BILL TEXT ══
-function buildBillTxt(tid,m){
-  const t=DB.tenants.find(x=>x.id===tid);if(!t)return'';
-  const b=gBill(tid,m);const{units,eb}=cEB(b);const total=cTot(b);
-  const paid=cPaid(tid,m);const rem=Math.max(0,total-paid);
-  const stat=pSt(paid,total);const advBal=Math.max(0,totAdv(tid)-usdAdv(tid));const pays=gPays(tid,m);
-  const emo={paid:'[PAID]',partial:'[PARTIAL]',unpaid:'[UNPAID]'};
-  let s=`RENT BILL - ${ml(m)}\n${'='.repeat(30)}\n`;
-  s+=`Tenant : ${t.name}\nRoom   : ${t.room}\nPhone  : ${t.phone||'—'}\n\n`;
-  s+=`CHARGES\n${'─'.repeat(30)}\nRent        : ${fmt(b.rent)}\nWater       : ${fmt(b.water)}\nOthers      : ${fmt(b.other)}\n\n`;
-  s+=`ELECTRICITY (EB)\n${'─'.repeat(30)}\nPrev Reading: ${b.prev||0} units\nCurr Reading: ${b.curr||0} units\nConsumed    : ${units} units\nRate        : Rs ${b.rate||8}/unit\nEB Amount   : ${fmt(eb)}\n\n`;
-  s+=`${'='.repeat(30)}\nTOTAL DUE   : ${fmt(total)}\n`;
-  if(pays.length){s+=`\nPAYMENTS\n`;pays.forEach((p,i)=>{s+=`${i+1}. ${p.date} - ${fmt(p.amount)} (${p.desc||'Payment'})\n`;});}
-  s+=`\nPaid        : ${fmt(paid)}\nRemaining   : ${fmt(rem)}\nStatus      : ${stat.toUpperCase()}\n`;
-  if(advBal>0)s+=`\nAdvance Bal : ${fmt(advBal)}\n`;
-  s+=`${'='.repeat(30)}\nRentCraft AI - ${DB.settings.ownerName||'Owner'}`;
-  return s;
-}
-function oShare(tid,mo){
-  const t=DB.tenants.find(x=>x.id===tid);
-  document.getElementById('sTid').value=tid;document.getElementById('sMo').value=mo;
-  document.getElementById('shareModT').textContent=`Share Bill - ${t.name}`;
-  document.getElementById('bprev').textContent=buildBillTxt(tid,mo);
-  oM('shareMod');
-}
-function doWA(){
-  const tid=document.getElementById('sTid').value,mo=document.getElementById('sMo').value;
-  const t=DB.tenants.find(x=>x.id===tid);
-  const txt=buildBillTxt(tid,mo).replace(/RENT BILL/,'*RENT BILL*').replace(/TOTAL DUE/,'*TOTAL DUE*');
-  const phone=(t.phone||'').replace(/\D/g,'');
-  window.open(phone?`https://wa.me/${phone}?text=${encodeURIComponent(txt)}`:`https://wa.me/?text=${encodeURIComponent(txt)}`,'_blank');
-  toast('Opening WhatsApp...','wa');
-}
-function cpBill(){
-  const tid=document.getElementById('sTid').value,mo=document.getElementById('sMo').value;
-  const txt=buildBillTxt(tid,mo);
-  if(navigator.clipboard)navigator.clipboard.writeText(txt).then(()=>toast('Copied!','ok')).catch(()=>toast('Copy failed','err'));
-  else{const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast('Copied!','ok')}catch(e){toast('Failed','err')}document.body.removeChild(ta);}
-}
-
-// ══════════════════════════════════════════
-// FIXED PDF — NO EMOJIS, CLEAN NUMBERS
-// ══════════════════════════════════════════
-function dlBillPDF(){const tid=document.getElementById('sTid').value,mo=document.getElementById('sMo').value;genBillPDF(tid,mo);}
-
-function genBillPDF(tid,mo){
-  const t=DB.tenants.find(x=>x.id===tid);if(!t)return;
-  const b=gBill(tid,mo);const{units,eb}=cEB(b);const total=cTot(b);
-  const paid=cPaid(tid,mo);const rem=Math.max(0,total-paid);const stat=pSt(paid,total);
-  const advBal=Math.max(0,totAdv(tid)-usdAdv(tid));const pays=gPays(tid,mo);
-  const expL=(DB.expenses||[]).filter(e=>!mo||(e.date||'').slice(0,7)===mo);
-  const expTot=expL.reduce((s,e)=>s+Number(e.amount),0);
-
-  try{
-    const{jsPDF}=window.jspdf;
-    const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
-    const W=210,ML=14,MR=14,CW=W-ML-MR;
-    let y=0;
-
-    // ── HEADER ──
-    doc.setFillColor(15,20,40);doc.rect(0,0,W,44,'F');
-    doc.setFillColor(108,99,255);doc.rect(0,0,W,44,'F');
-    // Left accent bar
-    doc.setFillColor(0,229,255);doc.rect(0,0,5,44,'F');
-    // Title
-    doc.setTextColor(255,255,255);
-    doc.setFontSize(20);doc.setFont('helvetica','bold');
-    doc.text('RentCraft AI',ML+8,17);
-    doc.setFontSize(9);doc.setFont('helvetica','normal');
-    doc.setTextColor(200,210,255);
-    doc.text('Premium Property Management',ML+8,25);
-    doc.text('Owner: '+String(DB.settings.ownerName||''),ML+8,32);
-    // Right: invoice label
-    doc.setTextColor(255,255,255);
-    doc.setFontSize(14);doc.setFont('helvetica','bold');
-    doc.text('RENT INVOICE',W-MR,17,{align:'right'});
-    doc.setFontSize(9);doc.setFont('helvetica','normal');
-    doc.setTextColor(200,210,255);
-    doc.text('Month: '+ml(mo),W-MR,25,{align:'right'});
-    doc.text('Date: '+td(),W-MR,32,{align:'right'});
-    y=52;
-
-    // ── TENANT BOX ──
-    doc.setFillColor(22,28,50);doc.roundedRect(ML,y,CW,28,3,3,'F');
-    doc.setDrawColor(108,99,255);doc.setLineWidth(0.5);doc.roundedRect(ML,y,CW,28,3,3,'S');
-    doc.setFillColor(108,99,255);doc.roundedRect(ML,y,4,28,2,2,'F');
-    doc.setTextColor(160,170,220);doc.setFontSize(7);doc.setFont('helvetica','bold');
-    doc.text('TENANT DETAILS',ML+8,y+7);
-    doc.setTextColor(235,240,255);doc.setFontSize(13);doc.setFont('helvetica','bold');
-    doc.text(String(t.name),ML+8,y+15);
-    doc.setFontSize(8.5);doc.setFont('helvetica','normal');doc.setTextColor(150,160,200);
-    doc.text('Room: '+String(t.room),ML+8,y+22);
-    doc.text('Phone: '+String(t.phone||'—'),ML+60,y+22);
-    doc.text('Since: '+String(t.joinDate||'—'),ML+120,y+22);
-    y+=36;
-
-    // ── TABLE HELPERS (NO EMOJIS) ──
-    function secHead(txt,r,g,b_){
-      doc.setFillColor(r,g,b_);doc.rect(ML,y,CW,8,'F');
-      doc.setTextColor(255,255,255);doc.setFontSize(9);doc.setFont('helvetica','bold');
-      doc.text(txt,ML+4,y+5.5);
-      y+=8;
-    }
-    function dataRow(lbl,val,shade){
-      doc.setFillColor(shade?20,26,44:16,22,38);doc.rect(ML,y,CW,7,'F');
-      doc.setTextColor(150,160,200);doc.setFontSize(8.5);doc.setFont('helvetica','normal');
-      doc.text(String(lbl),ML+4,y+5);
-      doc.setTextColor(225,230,255);doc.setFont('helvetica','bold');
-      doc.text(String(val),W-MR-3,y+5,{align:'right'});
-      doc.setDrawColor(28,36,60);doc.setLineWidth(0.3);doc.line(ML,y+7,W-MR,y+7);
-      y+=7;
-    }
-    function totRow(lbl,val,r,g,b_){
-      doc.setFillColor(r,g,b_);doc.rect(ML,y,CW,10,'F');
-      doc.setTextColor(255,255,255);doc.setFontSize(11);doc.setFont('helvetica','bold');
-      doc.text(String(lbl),ML+4,y+7);
-      doc.text(String(val),W-MR-3,y+7,{align:'right'});
-      y+=12;
-    }
-
-    // CHARGES
-    secHead('CHARGES',60,50,180);
-    dataRow('Rent','Rs '+fmtN(b.rent),false);
-    dataRow('Water Charges','Rs '+fmtN(b.water),true);
-    dataRow('Other Charges','Rs '+fmtN(b.other),false);
-    y+=3;
-
-    // EB
-    secHead('ELECTRICITY (EB)',160,110,0);
-    dataRow('Previous Meter Reading',String(b.prev||0)+' units',false);
-    dataRow('Current Meter Reading',String(b.curr||0)+' units',true);
-    dataRow('Units Consumed',String(units)+' units',false);
-    dataRow('Rate per Unit','Rs '+String(b.rate||8)+' / unit',true);
-    dataRow('EB Amount','Rs '+fmtN(eb),false);
-    y+=3;
-
-    totRow('TOTAL DUE','Rs '+fmtN(total),70,55,210);
-
-    // PAYMENTS
-    if(pays.length){
-      y+=3;
-      secHead('PAYMENTS RECEIVED',20,130,80);
-      pays.forEach((p,i)=>dataRow((i+1)+'. '+String(p.date)+' - '+String(p.desc||'Payment'),'Rs '+fmtN(p.amount),i%2===1));
-      y+=3;
-    }
-
-    // PAYMENT SUMMARY BOX
-    y+=3;
-    doc.setFillColor(18,24,42);doc.roundedRect(ML,y,CW,30,3,3,'F');
-    doc.setDrawColor(70,60,180);doc.setLineWidth(0.5);doc.roundedRect(ML,y,CW,30,3,3,'S');
-    doc.setFontSize(7.5);doc.setFont('helvetica','bold');doc.setTextColor(130,140,190);
-    doc.text('PAYMENT SUMMARY',ML+4,y+7);
-    // Paid
-    doc.setFontSize(9.5);doc.setTextColor(0,200,120);
-    doc.text('Paid:',ML+4,y+16);
-    doc.setFontSize(12);doc.setFont('helvetica','bold');
-    doc.text('Rs '+fmtN(paid),ML+35,y+16);
-    // Remaining
-    const remC=rem>0?[255,80,100]:[0,200,120];
-    doc.setTextColor(...remC);
-    doc.setFontSize(9.5);doc.text('Remaining:',ML+4,y+25);
-    doc.setFontSize(12);doc.text('Rs '+fmtN(rem),ML+40,y+25);
-    // Status badge
-    const stClr={paid:[20,140,80],partial:[200,130,0],unpaid:[200,40,60]};
-    doc.setFillColor(...(stClr[stat]||stClr.unpaid));
-    doc.roundedRect(W-MR-34,y+4,32,10,2,2,'F');
-    doc.setTextColor(255,255,255);doc.setFontSize(8.5);doc.setFont('helvetica','bold');
-    doc.text(stat.toUpperCase(),W-MR-18,y+10.5,{align:'center'});
-    y+=36;
-
-    // ADVANCE
-    if(advBal>0){
-      doc.setFillColor(0,35,38);doc.roundedRect(ML,y,CW,10,2,2,'F');
-      doc.setTextColor(0,200,180);doc.setFontSize(9.5);doc.setFont('helvetica','bold');
-      doc.text('Advance Wallet Balance:   Rs '+fmtN(advBal),ML+4,y+7);
-      y+=14;
-    }
-
-    // EXPENSES
-    if(expL.length){
-      y+=2;
-      secHead('PROPERTY EXPENSES - '+ml(mo),140,40,40);
-      const byCat={};expL.forEach(e=>{byCat[e.cat]=(byCat[e.cat]||0)+Number(e.amount);});
-      Object.entries(byCat).forEach(([cat,amt],i)=>dataRow((EXP[cat]||EXP.other).label,'Rs '+fmtN(amt),i%2===1));
-      totRow('TOTAL EXPENSES','Rs '+fmtN(expTot),140,40,40);
-    }
-
-    // ── FOOTER ──
-    const pH=doc.internal.pageSize.height;
-    doc.setFillColor(15,20,40);doc.rect(0,pH-14,W,14,'F');
-    doc.setFillColor(0,229,255);doc.rect(0,pH-14,W,1.5,'F');
-    doc.setTextColor(120,130,180);doc.setFontSize(8);doc.setFont('helvetica','normal');
-    doc.text('RentCraft AI  |  '+String(DB.settings.ownerName||'')+'  |  Generated: '+td(),W/2,pH-6,{align:'center'});
-
-    doc.save('RentBill_'+t.name.replace(/\s+/g,'_')+'_'+mo+'.pdf');
-    toast('PDF downloaded!','ok');
-  }catch(err){toast('PDF error: '+err.message,'err');console.error(err);}
-}
-
-// ══ EXCEL ══
-function dlBillExcel(){
-  const tid=document.getElementById('sTid').value,mo=document.getElementById('sMo').value;
-  const t=DB.tenants.find(x=>x.id===tid);
-  if(!t)return;
-  genExcel([t],mo,'Bill_'+t.name);
-}
-function dlExcel(){genExcel(DB.tenants,gm(),'RentCraft_Monthly_Report');}
-function genExcel(tenants,mo,fname){
-  const rows=[['Tenant','Room','Phone','Month','Rent','Water','Others','Prev Reading','Curr Reading','Units','Rate','EB Amount','Total Due','Paid','Remaining','Status','Advance Balance']];
-  (tenants||[]).filter(Boolean).forEach(t=>{
-    iT(t.id);const b=gBill(t.id,mo);const{units,eb}=cEB(b);const total=cTot(b);const paid=cPaid(t.id,mo);const rem=Math.max(0,total-paid);const adv=Math.max(0,totAdv(t.id)-usdAdv(t.id));
-    rows.push([t.name,t.room,t.phone||'',mo,b.rent,b.water,b.other,b.prev,b.curr,units,b.rate,eb.toFixed(2),total.toFixed(2),paid.toFixed(2),rem.toFixed(2),pSt(paid,total),adv.toFixed(2)]);
-  });
-  rows.push([]);rows.push(['--- EXPENSES ---']);rows.push(['Title','Category','Date','Amount','Paid By','Notes']);
-  const expL=(DB.expenses||[]).filter(e=>!mo||(e.date||'').slice(0,7)===mo);
-  expL.forEach(e=>rows.push([e.title,(EXP[e.cat]||EXP.other).label,e.date,e.amount,e.paidBy||'',e.notes||'']));
-  const tot=expL.reduce((s,e)=>s+Number(e.amount),0);
-  rows.push(['','','TOTAL',tot.toFixed(2),'','']);
-  const csv=rows.map(r=>r.map(c=>`"${String(c||'').replace(/"/g,'""')}"`).join(',')).join('\n');
-  const blob=new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8;'});
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fname+'_'+(mo||td())+'.csv';a.click();
-  toast('Excel downloaded!','xl');
-}
-
-function dlMonthPDF(){
-  const m=gm();
-  try{
-    const{jsPDF}=window.jspdf;const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
-    const W=210,ML=14,MR=14,CW=W-ML-MR;let y=0;
-    doc.setFillColor(15,20,40);doc.rect(0,0,W,40,'F');
-    doc.setFillColor(108,99,255);doc.rect(0,37,W,3,'F');
-    doc.setTextColor(179,173,255);doc.setFontSize(18);doc.setFont('helvetica','bold');
-    doc.text('RentCraft AI - Monthly Report',ML,16);
-    doc.setFontSize(9.5);doc.setFont('helvetica','normal');doc.setTextColor(160,170,220);
-    doc.text(ml(m)+'  |  Owner: '+String(DB.settings.ownerName),ML,24);
-    doc.text('Generated: '+td(),W-MR,24,{align:'right'});
-    y=48;
-    let due=0,paid=0;
-    DB.tenants.filter(t=>t.status==='active').forEach(t=>{const b=gBill(t.id,m);due+=cTot(b);paid+=cPaid(t.id,m);});
-    const expL=(DB.expenses||[]).filter(e=>!m||(e.date||'').slice(0,7)===m);
-    const exp=expL.reduce((s,e)=>s+Number(e.amount),0);
-    const summaries=[['Tenants',DB.tenants.length],['Active',DB.tenants.filter(t=>t.status==='active').length],['Total Billed','Rs '+fmtN(due)],['Collected','Rs '+fmtN(paid)],['Pending','Rs '+fmtN(Math.max(0,due-paid))],['Expenses','Rs '+fmtN(exp)],['Net Income','Rs '+fmtN(paid-exp)]];
-    const bw=CW/4-2;summaries.slice(0,4).forEach((s,i)=>{const x=ML+i*(bw+2);doc.setFillColor(22,28,46);doc.roundedRect(x,y,bw,18,2,2,'F');doc.setTextColor(120,130,180);doc.setFontSize(8);doc.text(String(s[0]),x+3,y+7);doc.setTextColor(210,215,250);doc.setFontSize(10.5);doc.setFont('helvetica','bold');doc.text(String(s[1]),x+3,y+15);});
-    y+=22;summaries.slice(4).forEach((s,i)=>{const x=ML+i*(bw+2);doc.setFillColor(22,28,46);doc.roundedRect(x,y,bw,18,2,2,'F');doc.setTextColor(120,130,180);doc.setFontSize(8);doc.text(String(s[0]),x+3,y+7);doc.setTextColor(210,215,250);doc.setFontSize(10.5);doc.setFont('helvetica','bold');doc.text(String(s[1]),x+3,y+15);});
-    y+=24;
-    doc.setFillColor(60,50,180);doc.rect(ML,y,CW,8,'F');
-    doc.setTextColor(255,255,255);doc.setFontSize(8.5);doc.setFont('helvetica','bold');
-    ['Tenant','Room','Total Due','Paid','Remaining','Status'].forEach((h,i)=>{doc.text(h,ML+4+i*30,y+5.5);});y+=8;
-    DB.tenants.forEach((t,idx)=>{
-      const b=gBill(t.id,m);const tot=cTot(b);const p=cPaid(t.id,m);const r=Math.max(0,tot-p);const stat=pSt(p,tot);
-      doc.setFillColor(idx%2===0?18:22,idx%2===0?23:28,idx%2===0?38:46);doc.rect(ML,y,CW,7.5,'F');
-      doc.setTextColor(200,205,240);doc.setFontSize(8);doc.setFont('helvetica','normal');
-      [t.name.slice(0,14),t.room,'Rs '+fmtN(tot),'Rs '+fmtN(p),'Rs '+fmtN(r),stat.toUpperCase()].forEach((v,i)=>{doc.text(String(v),ML+4+i*30,y+5);});y+=7.5;
+// ADD TENANT
+function addTenant(){
+    db.collection("tenants").add({
+        name:tName.value,
+        rent:Number(tRent.value),
+        room:tRoom.value,
+        paid:false,
+        month:new Date().getMonth()
     });
-    y+=6;
-    if(expL.length){
-      doc.setFillColor(140,35,35);doc.rect(ML,y,CW,8,'F');
-      doc.setTextColor(255,255,255);doc.setFontSize(8.5);doc.setFont('helvetica','bold');doc.text('EXPENSES',ML+4,y+5.5);y+=8;
-      expL.forEach((e,idx)=>{
-        doc.setFillColor(idx%2===0?18:22,idx%2===0?23:28,idx%2===0?38:46);doc.rect(ML,y,CW,7,'F');
-        doc.setTextColor(200,205,240);doc.setFontSize(8);doc.setFont('helvetica','normal');
-        doc.text(String(e.title).slice(0,28),ML+4,y+4.8);doc.text(String(e.date),ML+100,y+4.8);doc.text('Rs '+fmtN(e.amount),W-MR-3,y+4.8,{align:'right'});y+=7;
-      });
-      doc.setFillColor(140,35,35);doc.rect(ML,y,CW,8,'F');
-      doc.setTextColor(255,255,255);doc.setFontSize(9.5);doc.setFont('helvetica','bold');
-      doc.text('Total Expenses',ML+4,y+5.5);doc.text('Rs '+fmtN(exp),W-MR-3,y+5.5,{align:'right'});y+=10;
-    }
-    const pH=doc.internal.pageSize.height;
-    doc.setFillColor(15,20,40);doc.rect(0,pH-12,W,12,'F');
-    doc.setFillColor(0,229,255);doc.rect(0,pH-12,W,1.5,'F');
-    doc.setTextColor(120,130,180);doc.setFontSize(7.5);doc.setFont('helvetica','normal');
-    doc.text('RentCraft AI  |  Monthly Report  |  '+ml(m)+'  |  '+String(DB.settings.ownerName),W/2,pH-5,{align:'center'});
-    doc.save('RentCraft_Report_'+(m||td())+'.pdf');
-    toast('Monthly PDF ready!','ok');
-  }catch(err){toast('PDF error: '+err.message,'err');console.error(err);}
 }
 
-// ══════════════════════════════════════════
-// TENANT CRUD
-// ══════════════════════════════════════════
-function oAddT(){
-  document.getElementById('tId').value='';document.getElementById('tName').value='';
-  document.getElementById('tRoom').value='';document.getElementById('tPhone').value='';
-  document.getElementById('tJoin').value=td();document.getElementById('tStat').value='active';
-  document.getElementById('tPhoto').value='';document.getElementById('tModT').textContent='Add Tenant';
-  oM('tMod');
-}
-function oEditT(id){
-  const t=DB.tenants.find(x=>x.id===id);if(!t)return;
-  document.getElementById('tId').value=t.id;document.getElementById('tName').value=t.name;
-  document.getElementById('tRoom').value=t.room;document.getElementById('tPhone').value=t.phone||'';
-  document.getElementById('tJoin').value=t.joinDate||'';document.getElementById('tStat').value=t.status;
-  document.getElementById('tModT').textContent='Edit Tenant';oM('tMod');
-}
-async function saveT(){
-  const id=document.getElementById('tId').value,name=document.getElementById('tName').value.trim(),
-    room=document.getElementById('tRoom').value.trim(),phone=document.getElementById('tPhone').value.trim(),
-    joinDate=document.getElementById('tJoin').value,status=document.getElementById('tStat').value;
-  if(!name||!room)return toast('Name and room required','err');
-  const photoFile=document.getElementById('tPhoto').files[0];
-  document.getElementById('btnSaveT').disabled=true;
-  try{
-    let tid=id;
-    if(id){await window.fbUpdateTenant(id,{name,room,phone,joinDate,status});}
-    else{tid=await window.fbAddTenant({name,room,phone,joinDate,status});}
-    if(photoFile){const url=await window.fbUploadFile('tenants/'+CUR_USER.uid+'/'+tid+'.jpg',photoFile);await window.fbUpdateTenant(tid,{photoURL:url});}
-    toast(id?'Updated':'Tenant added','ok');cM('tMod');
-  }catch(err){toast('Error: '+err.message,'err');}
-  document.getElementById('btnSaveT').disabled=false;
-}
-async function delT(id){
-  if(!confirm('Delete tenant and all records?'))return;
-  try{await window.fbDeleteTenant(id);toast('Deleted','err');}
-  catch(err){toast('Error: '+err.message,'err');}
+// LOAD TENANTS
+function loadTenants(){
+    db.collection("tenants").onSnapshot(snapshot=>{
+        list.innerHTML="";
+        let total=0, pending=0;
+
+        snapshot.forEach(doc=>{
+            let t = doc.data();
+
+            // AUTO NEXT MONTH
+            if(t.month !== new Date().getMonth()){
+                t.paid=false;
+                t.month=new Date().getMonth();
+                db.collection("tenants").doc(doc.id).update(t);
+            }
+
+            total+=t.rent;
+            if(!t.paid) pending+=t.rent;
+
+            list.innerHTML+=`
+            <div class="glass card">
+                <h3>${t.name}</h3>
+                <p>Room: ${t.room}</p>
+                <p>₹${t.rent}</p>
+                <button class="btn" onclick="pay('${doc.id}')">
+                    ${t.paid?'Paid':'Pay'}
+                </button>
+            </div>`;
+        });
+
+        totalRent.innerText=total;
+        pendingRent.innerText=pending;
+    });
 }
 
-// ══ BILL MODAL with EB Auto-save ══
-function oBillM(tid,m){
-  const t=DB.tenants.find(x=>x.id===tid);
-  const b=gBill(tid,m);
-  document.getElementById('bTid').value=tid;
-  document.getElementById('bMo').value=m;
-  document.getElementById('bModT').textContent='Bill — '+t.name;
-  document.getElementById('bR').value=b.rent||'';
-  document.getElementById('bW').value=b.water||'';
-  document.getElementById('bO').value=b.other||'';
-  document.getElementById('bMoI').value=m;
-
-  // EB: old reading = current month's prev OR last month's curr
-  const prev=b.prev||0;
-  document.getElementById('bPr').value=prev||'';
-
-  document.getElementById('bCr').value=b.curr||'';
-  document.getElementById('bRt').value=b.rate||DB.settings.ebRate||8;
-  cB();oM('bMod');
-}
-function cB(){
-  const r=+document.getElementById('bR').value||0,
-    w=+document.getElementById('bW').value||0,
-    o=+document.getElementById('bO').value||0,
-    p=+document.getElementById('bPr').value||0,
-    c=+document.getElementById('bCr').value||0,
-    rt=+document.getElementById('bRt').value||8;
-  const u=Math.max(0,c-p),eb=u*rt;
-  document.getElementById('cR').textContent='Rs '+fmtN(r);
-  document.getElementById('cW').textContent='Rs '+fmtN(w);
-  document.getElementById('cO').textContent='Rs '+fmtN(o);
-  document.getElementById('cU').textContent=u;
-  document.getElementById('cRt2').textContent=rt;
-  document.getElementById('cEB').textContent='Rs '+fmtN(eb);
-  document.getElementById('cTot').textContent='Rs '+fmtN(r+w+o+eb);
-  document.getElementById('bCalc').style.display='block';
-  // EB live result
-  if(c>0||p>0){
-    document.getElementById('ebUnitsShow').textContent=u;
-    document.getElementById('ebAmtShow').textContent='Rs '+fmtN(eb);
-    document.getElementById('ebResult').style.display='flex';
-  }
-}
-async function svBill(){
-  const tid=document.getElementById('bTid').value;
-  const m=document.getElementById('bMoI').value||document.getElementById('bMo').value;
-  if(!m)return toast('Select month','err');
-  const bill={
-    rent:+document.getElementById('bR').value||0,
-    water:+document.getElementById('bW').value||0,
-    other:+document.getElementById('bO').value||0,
-    prev:+document.getElementById('bPr').value||0,
-    curr:+document.getElementById('bCr').value||0,
-    rate:+document.getElementById('bRt').value||8
-  };
-  document.getElementById('btnSaveBill').disabled=true;
-  try{
-    await window.fbSaveBill(tid,m,bill);
-
-    // ── AUTO-SAVE: current reading → next month's old reading ──
-    if(bill.curr>0){
-      const nm=nextMonth(m);
-      const nextBill=gBill(tid,nm);
-      // Only auto-fill if next month prev is not already set
-      if(!nextBill.prev||nextBill.prev===0){
-        const autoNextBill={...nextBill,prev:bill.curr,rate:bill.rate};
-        await window.fbSaveBill(tid,nm,autoNextBill);
-        toast('Bill saved! Next month old reading auto-set to '+bill.curr,'ok');
-      }else{
-        toast('Bill saved!','ok');
-      }
-    }else{
-      toast('Bill saved!','ok');
-    }
-    cM('bMod');ra();
-  }catch(err){toast('Error: '+err.message,'err');}
-  document.getElementById('btnSaveBill').disabled=false;
+// PAYMENT
+function pay(id){
+    db.collection("tenants").doc(id).update({paid:true});
 }
 
-// ══ PAYMENT ══
-let pCtx={tid:'',mo:''};
-function oPayM(tid,m){
-  const t=DB.tenants.find(x=>x.id===tid);
-  pCtx={tid,mo:m};
-  document.getElementById('pTid').value=tid;document.getElementById('pMo').value=m;
-  document.getElementById('payModT').textContent='Payments — '+t.name;
-  document.getElementById('pmD').value=td();document.getElementById('pmA').value='';document.getElementById('pmDsc').value='';
-  rPay();oM('payMod');
-}
-function rPay(){
-  const{tid,mo}=pCtx;const b=gBill(tid,mo);const tot=cTot(b);const pays=gPays(tid,mo);
-  const paid=pays.reduce((s,p)=>s+Number(p.amount),0);const rem=Math.max(0,tot-paid);
-  const pct=tot>0?Math.min(100,Math.round(paid/tot*100)):0;
-  document.getElementById('pmDue').textContent=fmt(tot);
-  document.getElementById('pmRem').textContent=fmt(rem);
-  document.getElementById('pmBar').style.width=pct+'%';
-  const tbl=pays.length?`<table class="htable"><thead><tr><th>#</th><th>Date</th><th>Desc</th><th>Amount</th><th></th></tr></thead><tbody>${pays.map((p,i)=>`<tr><td style="color:var(--text3)">${i+1}</td><td>${p.date}</td><td>${p.desc||'—'}</td><td class="am">${fmt(p.amount)}</td><td><button class="btn btn-red btn-xs" onclick="delPay('${tid}','${p.id}')">🗑️</button></td></tr>`).join('')}</tbody></table>`:`<div style="color:var(--text3);text-align:center;padding:14px;font-size:11px">No payments yet</div>`;
-  document.getElementById('pmHist').innerHTML=tbl;
-}
-async function addPay(){
-  const{tid,mo}=pCtx;const amt=+document.getElementById('pmA').value;const date=document.getElementById('pmD').value;const desc=document.getElementById('pmDsc').value.trim();
-  if(!amt||amt<=0)return toast('Enter valid amount','err');if(!date)return toast('Select date','err');
-  document.getElementById('btnAddPay').disabled=true;
-  try{
-    await window.fbAddPayment(tid,mo,{amount:amt,date,desc:desc||'Payment'});
-    document.getElementById('pmA').value='';document.getElementById('pmDsc').value='';
-    toast('Payment added','ok');rPay();ra();
-  }catch(err){toast('Error: '+err.message,'err');}
-  document.getElementById('btnAddPay').disabled=false;
-}
-async function delPay(tid,pid){
-  if(!confirm('Delete?'))return;
-  try{await window.fbDeletePayment(tid,pid);toast('Deleted','err');rPay();ra();}
-  catch(err){toast('Error: '+err.message,'err');}
-}
-
-// ══ ADVANCE ══
-function oAdvM(tid){
-  const t=DB.tenants.find(x=>x.id===tid);advTid=tid;
-  document.getElementById('advTid').value=tid;
-  document.getElementById('advModT').textContent='Advance — '+t.name;
-  document.getElementById('advD').value=td();document.getElementById('advA').value='';document.getElementById('advN').value='';
-  rAdv();oM('advMod');
-}
-function rAdv(){
-  const tid=advTid;const tot=totAdv(tid),used=usdAdv(tid),bal=Math.max(0,tot-used);
-  document.getElementById('advTot').textContent=fmt(tot);
-  document.getElementById('advUsd').textContent=fmt(used);
-  document.getElementById('advBal').textContent=fmt(bal);
-  const advs=gAdvs(tid);
-  document.getElementById('advList').innerHTML=advs.length?advs.map(a=>`<div style="display:flex;align-items:center;justify-content:space-between;padding:7px 10px;background:var(--surf);border:1px solid var(--border);border-radius:var(--rxs);margin-bottom:4px"><div><div style="font-size:12px;font-weight:700;color:var(--tel-t)">${fmt(a.amount)}</div><div style="font-size:10px;color:var(--text2)">${a.date} · ${a.notes||'Advance'}</div></div><button class="btn btn-red btn-xs" onclick="delAdv('${tid}','${a.id}')">🗑️</button></div>`).join(''):`<div style="color:var(--text3);text-align:center;padding:12px;font-size:11px">No entries</div>`;
-}
-async function addAdv(){
-  const tid=document.getElementById('advTid').value;const amt=+document.getElementById('advA').value;const date=document.getElementById('advD').value;const notes=document.getElementById('advN').value.trim();
-  if(!amt||amt<=0)return toast('Enter valid amount','err');if(!date)return toast('Select date','err');
-  try{await window.fbAddAdvance(tid,{amount:amt,date,notes:notes||'Advance'});document.getElementById('advA').value='';toast('Added','ok');rAdv();ra();}
-  catch(err){toast('Error: '+err.message,'err');}
-}
-async function delAdv(tid,aid){
-  if(!confirm('Delete?'))return;
-  try{await window.fbDeleteAdvance(tid,aid);toast('Deleted','err');rAdv();ra();}
-  catch(err){toast('Error: '+err.message,'err');}
-}
-async function togAdv(tid,m){
-  const cur=(DB.useAdv[tid]||{})[m]||false;
-  if(!DB.useAdv[tid])DB.useAdv[tid]={};DB.useAdv[tid][m]=!cur;
-  try{
-    if(!cur){const b=gBill(tid,m);const rem=Math.max(0,cTot(b)-cPaid(tid,m));const bal=Math.max(0,totAdv(tid)-usdAdv(tid));await window.fbSetAdvUsage(tid,m,Math.min(bal,rem));}
-    else{await window.fbDeleteAdvUsage(tid,m);}
-    ra();
-  }catch(err){toast('Error: '+err.message,'err');}
-}
-
-// ══ VACATE ══
-const vacNotes={refund:'Remaining advance noted for refund. Tenant will be marked inactive.',adjust:'Pending rent deducted from advance. Net balance calculated.',inactive:'Tenant marked inactive. All records preserved.'};
-function oVac(tid){vacAct='refund';document.getElementById('vacTid').value=tid;document.querySelectorAll('.vopt').forEach(el=>el.classList.toggle('sel',el.dataset.a==='refund'));document.getElementById('vacNote').textContent=vacNotes.refund;oM('vacMod');}
-function sVac(el,a){vacAct=a;document.querySelectorAll('.vopt').forEach(e=>e.classList.remove('sel'));el.classList.add('sel');document.getElementById('vacNote').textContent=vacNotes[a];}
-async function doVac(){
-  const tid=document.getElementById('vacTid').value;const t=DB.tenants.find(x=>x.id===tid);if(!t)return;
-  try{
-    await window.fbUpdateTenant(tid,{status:'inactive'});
-    if(vacAct==='adjust'){const m=gm();const rem=Math.max(0,cTot(gBill(tid,m))-cPaid(tid,m));const bal=Math.max(0,totAdv(tid)-usdAdv(tid));await window.fbSetAdvUsage(tid,m+'_v',Math.min(bal,rem));}
-    cM('vacMod');toast(t.name+' marked inactive','err');ra();
-  }catch(err){toast('Error: '+err.message,'err');}
-}
-
-// ══ EXPENSE ══
-function oAddExp(){
-  document.getElementById('expId').value='';document.getElementById('expTtl').value='';
-  document.getElementById('expA').value='';document.getElementById('expDt').value=td();
-  document.getElementById('expCat').value='maintenance';document.getElementById('expBy').value=DB.settings.ownerName||'Owner';
-  document.getElementById('expNt').value='';document.getElementById('expReceipt').value='';
-  document.getElementById('expModT').textContent='Add Expense';oM('expMod');
-}
-function oEditExp(id){
-  const e=(DB.expenses||[]).find(x=>x.id===id);if(!e)return;
-  document.getElementById('expId').value=e.id;document.getElementById('expTtl').value=e.title;
-  document.getElementById('expA').value=e.amount;document.getElementById('expDt').value=e.date;
-  document.getElementById('expCat').value=e.cat;document.getElementById('expBy').value=e.paidBy||'';
-  document.getElementById('expNt').value=e.notes||'';document.getElementById('expModT').textContent='Edit Expense';
-  oM('expMod');
-}
-async function svExp(){
-  const id=document.getElementById('expId').value,title=document.getElementById('expTtl').value.trim(),
-    amt=+document.getElementById('expA').value,date=document.getElementById('expDt').value,
-    cat=document.getElementById('expCat').value,paidBy=document.getElementById('expBy').value.trim(),
-    notes=document.getElementById('expNt').value.trim();
-  if(!title)return toast('Enter title','err');if(!amt||amt<=0)return toast('Enter amount','err');if(!date)return toast('Select date','err');
-  const receiptFile=document.getElementById('expReceipt').files[0];
-  document.getElementById('btnSaveExp').disabled=true;
-  try{
-    let eid=id;
-    if(id){await window.fbUpdateExpense(id,{title,amount:amt,date,cat,paidBy,notes});}
-    else{
-      const ref=await window.fbAddExpense({title,amount:amt,date,cat,paidBy,notes});
-      eid=ref?.id;
-      if(receiptFile&&eid){const url=await window.fbUploadFile('expenses/'+CUR_USER.uid+'/'+eid+'.jpg',receiptFile);await window.fbUpdateExpense(eid,{receiptURL:url});}
-    }
-    toast(id?'Updated':'Added','ok');cM('expMod');
-  }catch(err){toast('Error: '+err.message,'err');}
-  document.getElementById('btnSaveExp').disabled=false;
-}
-async function delExp(id){
-  if(!confirm('Delete?'))return;
-  try{await window.fbDeleteExpense(id);toast('Deleted','err');}
-  catch(err){toast('Error: '+err.message,'err');}
-}
-
-// ══ VIEW HISTORY ══
-function oVH(tid){
-  const t=DB.tenants.find(x=>x.id===tid);
-  document.getElementById('vhTid').value=tid;
-  document.getElementById('vhModT').textContent='History — '+t.name;
-  moOpts(document.getElementById('vhMo'),gm());
-  rVH();oM('vhMod');
-}
-function rVH(){
-  const tid=document.getElementById('vhTid').value;const m=document.getElementById('vhMo').value;const pays=gPays(tid,m);
-  const c=document.getElementById('vhC');
-  if(!pays.length){c.innerHTML=`<div class="empty"><div class="empty-ico">📋</div><h3>No records</h3></div>`;return;}
-  const tot=pays.reduce((s,p)=>s+Number(p.amount),0);
-  c.innerHTML=`<table class="htable"><thead><tr><th>#</th><th>Date</th><th>Desc</th><th>Amount</th><th></th></tr></thead><tbody>${pays.map((p,i)=>`<tr><td style="color:var(--text3)">${i+1}</td><td>${p.date}</td><td>${p.desc||'—'}</td><td class="am">${fmt(p.amount)}</td><td><button class="btn btn-red btn-xs" onclick="delPay('${tid}','${p.id}')">🗑️</button></td></tr>`).join('')}</tbody></table><div style="text-align:right;padding:7px 2px 0;border-top:1px solid var(--border);margin-top:6px;font-size:11px;color:var(--text2)">Total: <b style="color:var(--grn-t)">${fmt(tot)}</b></div>`;
-}
-
-// ══ MODAL HELPERS ══
-function oM(id){document.getElementById(id).classList.remove('hidden')}
-function cM(id){document.getElementById(id).classList.add('hidden')}
-document.querySelectorAll('.mov').forEach(ov=>ov.addEventListener('click',function(e){if(e.target===this)this.classList.add('hidden')}));
-function toast(msg,type=''){const w=document.getElementById('tw');const el=document.createElement('div');el.className='toast'+(type?' '+type:'');el.textContent=msg;w.appendChild(el);setTimeout(()=>el.remove(),3000);}
-
-// ══ INIT THEME ══
-try{const th=localStorage.getItem('rcfb_theme');if(th){isDark=th==='dark';document.documentElement.setAttribute('data-theme',th);}}catch(e){}
 </script>
+
 </body>
 </html>
